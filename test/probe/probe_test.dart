@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:cric_score/app/router.dart';
 import 'package:cric_score/core/preferences.dart';
 import 'package:cric_score/data/match_repository.dart';
+import 'package:cric_score/data/local/app_database.dart';
 import 'package:cric_score/data/providers.dart';
+import 'package:drift/native.dart';
 import 'package:cric_score/data/team_repository.dart';
 import 'package:cric_score/features/home/home_screen.dart';
 import 'package:cric_score/features/scoring/scoring_screen.dart';
@@ -25,11 +27,16 @@ const uid = 'u1';
 
 Future<String> seed(AppHarness app, Match m) async {
   final repo = MatchRepository(app.db, ownerUid: uid);
-  return (await app.tester.runAsync(() async {
-    final id = await repo.create(m.setup);
-    if (m.events.isNotEmpty) await repo.rewrite(id, m);
-    return id;
-  }))!;
+  String? id;
+  unawaited(() async {
+    final x = await repo.create(m.setup);
+    if (m.events.isNotEmpty) await repo.rewrite(x, m);
+    id = x;
+  }());
+  for (var i = 0; i < 100 && id == null; i++) {
+    await app.settle(rounds: 1);
+  }
+  return id!;
 }
 
 Match current(WidgetTester t) {
@@ -124,7 +131,7 @@ void main() {
     open(app, Routes.match(id));
     await app.settle();
     final more = m.apply(const Delivery.four()).apply(const Delivery.dot());
-    await t.runAsync(() => MatchRepository(app.db, ownerUid: uid).rewrite(id, more));
+    unawaited(MatchRepository(app.db, ownerUid: uid).rewrite(id, more));
     await app.settle();
     debugPrint('RESULT screen shows ${current(t).state.currentInnings!.runs}, stored ${more.state.currentInnings!.runs}');
     await t.tap(find.byKey(const Key('runs1')));
@@ -133,12 +140,12 @@ void main() {
     await app.stop();
   });
 
-  testWidgets('PROBE sync', (t) async {
-    final app = AppHarness(t);
-    await t.runAsync(() async {
-      final repo = MatchRepository(app.db, ownerUid: uid);
+  test('PROBE sync', () async {
+    final appDb = AppDatabase(NativeDatabase.memory());
+    {
+      final repo = MatchRepository(appDb, ownerUid: uid);
       final cloud = MemoryCloudStore();
-      final sync = SyncService(db: app.db, cloud: cloud, uid: uid, deviceId: 'phoneA');
+      final sync = SyncService(db: appDb, cloud: cloud, uid: uid, deviceId: 'phoneA');
       var m = playDemo(demoSetup(), stop: (s) => s.currentInnings!.legalBalls >= 8 && s.pending.isEmpty);
       final id = await repo.create(m.setup);
       await repo.rewrite(id, m);
@@ -149,7 +156,7 @@ void main() {
       final m2 = m1.apply(const Delivery.six());
       Future<void>? during;
       cloud.onCommit = (_) => during ??= repo.append(id, m1, m2);
-      final service = SyncService(db: app.db, cloud: _Slow(cloud), uid: uid, deviceId: 'phoneA');
+      final service = SyncService(db: appDb, cloud: _Slow(cloud), uid: uid, deviceId: 'phoneA');
       await service.pushMatch(id);
       await during;
       cloud.onCommit = null;
@@ -157,10 +164,10 @@ void main() {
       debugPrint('RESULT ball scored during an upload: phone has ${m2.events.length}, cloud has ${cloud.docs['matches/$id']!['eventCount']}');
       // two phones diverge
       await repo.rewrite(id, m2); await sync.pushPending();
-      final other = AppHarness(t); 
-      final syncB = SyncService(db: other.db, cloud: cloud, uid: uid, deviceId: 'phoneB');
+      final otherDb = AppDatabase(NativeDatabase.memory()); 
+      final syncB = SyncService(db: otherDb, cloud: cloud, uid: uid, deviceId: 'phoneB');
       await syncB.syncAll();
-      final repoB = MatchRepository(other.db, ownerUid: uid);
+      final repoB = MatchRepository(otherDb, ownerUid: uid);
       final b = await repoB.load(id);
       final b2 = b.undo().undo().apply(const Delivery.four()).apply(const Delivery.runs(2)).apply(const Delivery.dot());
       await repoB.rewrite(id, b2); await syncB.syncAll();
@@ -173,12 +180,12 @@ void main() {
       debugPrint('RESULT two phones: cloud matches A ${same(a3.events)}, matches B ${same(b2.events)} (neither = corrupted mix)');
       // reads on resume
       final cloud2 = _Counting(cloud);
-      final syncB2 = SyncService(db: other.db, cloud: cloud2, uid: uid, deviceId: 'phoneB');
+      final syncB2 = SyncService(db: otherDb, cloud: cloud2, uid: uid, deviceId: 'phoneB');
       await syncB2.syncAll(); final first = cloud2.reads; cloud2.reads = 0; await syncB2.syncAll();
       debugPrint('RESULT documents read when nothing changed (1 match): $first then ${cloud2.reads}');
-      await other.db.close();
-    });
-    await t.runAsync(app.db.close);
+      await otherDb.close();
+    }
+    await appDb.close();
   });
 
   testWidgets('PROBE 4-a-side bowlers', (t) async {
@@ -245,7 +252,7 @@ void main() {
     final id = await seed(app, playDemo(demoSetup(), stop: mid)); await app.settle();
     final c = ProviderScope.containerOf(t.element(find.byType(HomeScreen)));
     for (final th in [ThemeChoice.dark, ThemeChoice.outdoor]) {
-      await t.runAsync(() => c.read(preferencesProvider.notifier).setTheme(th)); await app.settle();
+      unawaited(c.read(preferencesProvider.notifier).setTheme(th)); await app.settle();
       open(app, Routes.match(id)); await app.settle();
       await screenshot(t, 'old_${th.name}_scoring');
       final h = t.ensureSemantics();

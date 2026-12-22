@@ -6,12 +6,14 @@ concurrency: { group: probe, cancel-in-progress: true }
 jobs:
   probe:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with: { channel: stable, flutter-version: '3.47.8', cache: true }
       - run: flutter pub get
-      - run: flutter test test/probe --reporter expanded --no-color --timeout 90s || true
+      - run: flutter analyze test/probe || true
+      - run: flutter test test/probe --reporter expanded --no-color --timeout 60s || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: shots, path: build/screenshots, retention-days: 3 }
