@@ -56,7 +56,7 @@ void main() {
     await app.tap(find.text('New match'));
     await app.tap(find.text('Custom'));
     await app.tapKey('startMatch');
-    final teams = await t.runAsync(() => TeamRepository(app.db, ownerUid: uid).watchAll().first);
+    final teams = await t.runAsync(() => _teams(app));
     debugPrint('RESULT squads after 8-a-side: ${[for (final x in teams!) '${x.name}:${x.players.length}']}');
     await app.stop();
   });
@@ -71,7 +71,7 @@ void main() {
     await app.tap(find.text('New match'));
     await t.enterText(find.byType(TextField).first, 'Brand New XI');
     await app.tapKey('startMatch');
-    final teams = await t.runAsync(() => TeamRepository(app.db, ownerUid: uid).watchAll().first);
+    final teams = await t.runAsync(() => _teams(app));
     debugPrint('RESULT teams after typing a new name: ${[for (final x in teams!) x.name]}');
     await app.stop();
   });
@@ -110,8 +110,8 @@ void main() {
     await app.tapInList('rename-kings-1');
     await t.enterText(find.byKey(const Key('newName')), 'Arjun Menen');
     await app.tapKey('saveName');
-    final teams = await t.runAsync(() => TeamRepository(app.db, ownerUid: uid).watchAll().first);
-    debugPrint('RESULT saved name after rename: ${teams!.firstWhere((x) => x.id == 'kings').players.first.name}');
+    final teams = await t.runAsync(() => _teams(app));
+    debugPrint('RESULT saved name after rename: ${teams!.firstWhere((x) => x.id == 'kings').players.first}');
     await app.stop();
   });
 
@@ -250,8 +250,8 @@ void main() {
       await screenshot(t, 'old_${th.name}_scoring');
       final h = t.ensureSemantics();
       for (final (n, g) in [('48dp taps', androidTapTargetGuideline), ('labels', labeledTapTargetGuideline), ('contrast', textContrastGuideline)]) {
-        final r = await t.runAsync(() async => g.evaluate(t));
-        debugPrint('RESULT a11y ${th.name} $n: ${r!.passed ? 'pass' : r.reason!.split('\n').where((l) => l.contains('expected') || l.contains('label')).length} ${r.passed ? '' : r.reason!.replaceAll('\n', ' ').substring(0, 500.clamp(0, r.reason!.length))}');
+        final r = await g.evaluate(t);
+        debugPrint('RESULT a11y ${th.name} $n: ${r.passed ? 'pass' : r.reason!.split('\n').where((l) => l.contains('expected') || l.contains('label')).length} ${r.passed ? '' : r.reason!.replaceAll('\n', ' ').substring(0, 500.clamp(0, r.reason!.length))}');
       }
       h.dispose();
       GoRouter.of(t.element(find.byType(HomeScreen, skipOffstage: false))).pop(); await app.settle();
@@ -260,6 +260,12 @@ void main() {
     await app.stop();
   });
   FakeAuthService();
+}
+
+Future<List<({String id, String name, List<String> players})>> _teams(AppHarness app) async {
+  final teams = await app.db.select(app.db.teams).get();
+  final players = await app.db.select(app.db.players).get();
+  return [for (final t in teams) (id: t.id, name: t.name, players: [for (final p in players..sort((a, b) => a.position - b.position)) if (p.teamId == t.id) p.name])];
 }
 
 class _Slow implements CloudStore {
