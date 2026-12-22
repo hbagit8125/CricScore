@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 
 /// Colour tokens for every theme.
 ///
-/// Semantic colours (runs, wicket, extras) are separate from the glass
-/// surfaces so they keep their meaning in every theme. Dark and light are
-/// glass themes: see-through panels over a glowing backdrop. Outdoor is
-/// solid and high contrast, because frosted glass is hard to read in sun.
+/// Everything neutral is a tint of one navy, taken from the painted boards
+/// of a hand-worked scoreboard. Yellow is the paint on those boards and the
+/// colour of the main action. Runs, wickets and extras keep their own
+/// colours in every theme and always come with a word or a symbol.
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
@@ -19,76 +19,102 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.wicket,
     required this.extras,
     required this.onSemantic,
-    required this.glassBorder,
-    required this.sheet,
-    required this.blur,
-    required this.backdrop,
-    required this.glows,
+    required this.accent,
+    required this.onAccent,
+    required this.selected,
+    required this.onSelected,
+    required this.board,
+    required this.plate,
+    required this.onBoard,
+    required this.boardMuted,
+    required this.boardLine,
+    required this.boardRuns,
+    required this.boardWicket,
+    required this.boardExtras,
+    this.edge = 1,
   });
 
-  /// Night under floodlights: deep pitch green with emerald and teal glows.
-  /// The default look.
-  static const dark = AppColors(
-    background: Color(0xFF07130E),
-    surface: Color(0x14FFFFFF),
-    key: Color(0x1AFFFFFF),
-    foreground: Color(0xFFF1F7F2),
-    muted: Color(0xFFA3B8AA),
-    line: Color(0x1FFFFFFF),
-    runs: Color(0xFF3CCF74),
-    wicket: Color(0xFFFF6B5C),
-    extras: Color(0xFFF6BE55),
-    onSemantic: Color(0xFF06120C),
-    glassBorder: Color(0x2EFFFFFF),
-    sheet: Color(0xD9102019),
-    blur: 22,
-    backdrop: [Color(0xFF0D2A1E), Color(0xFF07150F), Color(0xFF030A07)],
-    glows: [Color(0x803CCF74), Color(0x5C1B8FB0), Color(0x3D1E6B4A)],
-  );
-
-  /// Morning light: mint and sky glows behind milky glass.
   static const light = AppColors(
-    background: Color(0xFFEFF6F1),
-    surface: Color(0x99FFFFFF),
-    key: Color(0xB3FFFFFF),
-    foreground: Color(0xFF10201A),
-    muted: Color(0xFF4F6457),
-    line: Color(0x1A10201A),
-    runs: Color(0xFF1F8A4C),
-    wicket: Color(0xFFC8382C),
-    extras: Color(0xFFA86A00),
+    background: Color(0xFFEDF0F7),
+    surface: Color(0xFFFFFFFF),
+    key: Color(0xFFE1E6F1),
+    foreground: Color(0xFF14203B),
+    muted: Color(0xFF4C5975),
+    line: Color(0xFFCBD3E4),
+    runs: Color(0xFF17744A),
+    wicket: Color(0xFFBC2433),
+    extras: Color(0xFF2A57BF),
     onSemantic: Color(0xFFFFFFFF),
-    glassBorder: Color(0xD9FFFFFF),
-    sheet: Color(0xE6F7FBF8),
-    blur: 22,
-    backdrop: [Color(0xFFDDF1E5), Color(0xFFF1F7F3), Color(0xFFE3EEF8)],
-    glows: [Color(0x803CCF74), Color(0x666FB6FF), Color(0x40F6BE55)],
+    accent: Color(0xFFFFC83D),
+    onAccent: Color(0xFF14203B),
+    selected: Color(0xFF15224A),
+    onSelected: Color(0xFFFFFFFF),
+    board: Color(0xFF15224A),
+    plate: Color(0xFF0A122C),
+    onBoard: Color(0xFFF4F6FC),
+    boardMuted: Color(0xFFAEBBDD),
+    boardLine: Color(0xFF31416F),
+    boardRuns: Color(0xFF4CC587),
+    boardWicket: Color(0xFFFF7A7F),
+    boardExtras: Color(0xFF8DB1FF),
   );
 
-  /// High contrast for bright sunshine: black on white, solid panels with
-  /// black edges, deeper semantic colours.
+  static const dark = AppColors(
+    background: Color(0xFF0C1326),
+    surface: Color(0xFF151F39),
+    key: Color(0xFF212D4D),
+    foreground: Color(0xFFEEF2FB),
+    muted: Color(0xFFA6B2CF),
+    line: Color(0xFF2B3859),
+    runs: Color(0xFF4CC587),
+    wicket: Color(0xFFFF7A7F),
+    extras: Color(0xFF8DB1FF),
+    onSemantic: Color(0xFF0C1326),
+    accent: Color(0xFFFFC83D),
+    onAccent: Color(0xFF14203B),
+    selected: Color(0xFFEEF2FB),
+    onSelected: Color(0xFF14203B),
+    board: Color(0xFF1A2750),
+    plate: Color(0xFF090F22),
+    onBoard: Color(0xFFF4F6FC),
+    boardMuted: Color(0xFFAEBBDD),
+    boardLine: Color(0xFF35457A),
+    boardRuns: Color(0xFF4CC587),
+    boardWicket: Color(0xFFFF7A7F),
+    boardExtras: Color(0xFF8DB1FF),
+  );
+
+  /// For bright sunshine: black on white, black edges, deeper colours.
   static const outdoor = AppColors(
     background: Color(0xFFFFFFFF),
-    surface: Color(0xFFF2F2F2),
-    key: Color(0xFFE0E0E0),
+    surface: Color(0xFFFFFFFF),
+    key: Color(0xFFE6E9F0),
     foreground: Color(0xFF000000),
-    muted: Color(0xFF2E2E2E),
+    muted: Color(0xFF262C3A),
     line: Color(0xFF000000),
-    runs: Color(0xFF00632A),
-    wicket: Color(0xFFB00020),
-    extras: Color(0xFF7A3E00),
+    runs: Color(0xFF005A30),
+    wicket: Color(0xFFA30018),
+    extras: Color(0xFF0B3A9E),
     onSemantic: Color(0xFFFFFFFF),
-    glassBorder: Color(0xFF000000),
-    sheet: Color(0xFFFFFFFF),
-    blur: 0,
-    backdrop: [Color(0xFFFFFFFF), Color(0xFFFFFFFF)],
-    glows: [],
+    accent: Color(0xFFFFC400),
+    onAccent: Color(0xFF000000),
+    selected: Color(0xFF000000),
+    onSelected: Color(0xFFFFFFFF),
+    board: Color(0xFF000000),
+    plate: Color(0xFF000000),
+    onBoard: Color(0xFFFFFFFF),
+    boardMuted: Color(0xFFE3E8F4),
+    boardLine: Color(0xFF8C96AE),
+    boardRuns: Color(0xFF6BE3A4),
+    boardWicket: Color(0xFFFF9A9E),
+    boardExtras: Color(0xFFA9C4FF),
+    edge: 1.5,
   );
 
-  /// Solid fallback behind everything.
+  /// The page behind everything.
   final Color background;
 
-  /// Glass panel tint (see-through in the glass themes).
+  /// Rows, sheets and the keypad tray.
   final Color surface;
 
   /// Fill for keypad keys, chips and fields.
@@ -103,81 +129,61 @@ class AppColors extends ThemeExtension<AppColors> {
   /// Text drawn on top of [runs], [wicket] or [extras].
   final Color onSemantic;
 
-  /// The light edge that makes glass read as glass.
-  final Color glassBorder;
+  /// The main action on a screen.
+  final Color accent;
+  final Color onAccent;
 
-  /// Bottom sheets and dialogs: glass, but opaque enough to read.
-  final Color sheet;
+  /// A chosen chip or segment.
+  final Color selected;
+  final Color onSelected;
 
-  /// Backdrop blur behind glass; 0 for solid panels.
-  final double blur;
+  /// The scoreboard: dark in every theme, like the real thing.
+  final Color board;
 
-  /// Background gradient, top to bottom.
-  final List<Color> backdrop;
+  /// The number plates hung on the board.
+  final Color plate;
+  final Color onBoard;
+  final Color boardMuted;
+  final Color boardLine;
+  final Color boardRuns;
+  final Color boardWicket;
+  final Color boardExtras;
 
-  /// Soft light pools painted on the background.
-  final List<Color> glows;
-
-  bool get isGlass => blur > 0;
+  /// Width of borders; thicker outdoors.
+  final double edge;
 
   @override
-  AppColors copyWith({
-    Color? background,
-    Color? surface,
-    Color? key,
-    Color? foreground,
-    Color? muted,
-    Color? line,
-    Color? runs,
-    Color? wicket,
-    Color? extras,
-    Color? onSemantic,
-    Color? glassBorder,
-    Color? sheet,
-    double? blur,
-    List<Color>? backdrop,
-    List<Color>? glows,
-  }) {
-    return AppColors(
-      background: background ?? this.background,
-      surface: surface ?? this.surface,
-      key: key ?? this.key,
-      foreground: foreground ?? this.foreground,
-      muted: muted ?? this.muted,
-      line: line ?? this.line,
-      runs: runs ?? this.runs,
-      wicket: wicket ?? this.wicket,
-      extras: extras ?? this.extras,
-      onSemantic: onSemantic ?? this.onSemantic,
-      glassBorder: glassBorder ?? this.glassBorder,
-      sheet: sheet ?? this.sheet,
-      blur: blur ?? this.blur,
-      backdrop: backdrop ?? this.backdrop,
-      glows: glows ?? this.glows,
-    );
-  }
+  AppColors copyWith() => this;
 
   @override
   AppColors lerp(AppColors? other, double t) {
     if (other == null) return this;
-    Color c(Color a, Color b) => Color.lerp(a, b, t)!;
-    final near = t < 0.5 ? this : other;
+    Color c(Color Function(AppColors) of) =>
+        Color.lerp(of(this), of(other), t)!;
     return AppColors(
-      background: c(background, other.background),
-      surface: c(surface, other.surface),
-      key: c(key, other.key),
-      foreground: c(foreground, other.foreground),
-      muted: c(muted, other.muted),
-      line: c(line, other.line),
-      runs: c(runs, other.runs),
-      wicket: c(wicket, other.wicket),
-      extras: c(extras, other.extras),
-      onSemantic: c(onSemantic, other.onSemantic),
-      glassBorder: c(glassBorder, other.glassBorder),
-      sheet: c(sheet, other.sheet),
-      blur: blur + (other.blur - blur) * t,
-      backdrop: near.backdrop,
-      glows: near.glows,
+      background: c((x) => x.background),
+      surface: c((x) => x.surface),
+      key: c((x) => x.key),
+      foreground: c((x) => x.foreground),
+      muted: c((x) => x.muted),
+      line: c((x) => x.line),
+      runs: c((x) => x.runs),
+      wicket: c((x) => x.wicket),
+      extras: c((x) => x.extras),
+      onSemantic: c((x) => x.onSemantic),
+      accent: c((x) => x.accent),
+      onAccent: c((x) => x.onAccent),
+      selected: c((x) => x.selected),
+      onSelected: c((x) => x.onSelected),
+      board: c((x) => x.board),
+      plate: c((x) => x.plate),
+      onBoard: c((x) => x.onBoard),
+      boardMuted: c((x) => x.boardMuted),
+      boardLine: c((x) => x.boardLine),
+      boardRuns: c((x) => x.boardRuns),
+      boardWicket: c((x) => x.boardWicket),
+      boardExtras: c((x) => x.boardExtras),
+      edge: edge + (other.edge - edge) * t,
     );
   }
 }

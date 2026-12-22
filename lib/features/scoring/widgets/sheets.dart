@@ -2,13 +2,14 @@ import 'package:cricket_engine/cricket_engine.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
-import '../../../core/ui/glass.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/ui.dart';
 import '../ball_edit.dart';
 import '../scoring_logic.dart';
 import 'score_panels.dart';
 
 Future<T?> showScoringSheet<T>(BuildContext context, Widget child) =>
-    showGlassSheet<T>(context, child);
+    showAppSheet<T>(context, child);
 
 class _SheetTitle extends StatelessWidget {
   const _SheetTitle(this.title, {this.subtitle});
@@ -77,7 +78,7 @@ class _OpenersSheetState extends State<OpenersSheet> {
               widget.note!,
               key: const Key('inningsBreak'),
               style: TextStyle(
-                color: colors.extras,
+                color: colors.muted,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -93,9 +94,12 @@ class _OpenersSheetState extends State<OpenersSheet> {
               for (final id in widget.question.candidates)
                 ListTile(
                   key: Key('opener-$id'),
+                  tileColor: id == _striker || id == _nonStriker
+                      ? colors.key
+                      : null,
                   title: Text(widget.nameOf(id)),
                   trailing: id == _striker
-                      ? Text('On strike', style: TextStyle(color: colors.runs))
+                      ? const Text('On strike')
                       : id == _nonStriker
                       ? Text('Other end', style: TextStyle(color: colors.muted))
                       : null,
@@ -105,7 +109,7 @@ class _OpenersSheetState extends State<OpenersSheet> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
           child: FilledButton(
             key: const Key('startInnings'),
             onPressed: () => Navigator.pop(
@@ -133,9 +137,13 @@ class BowlerSheet extends StatelessWidget {
     required this.innings,
     required this.nameOf,
     this.canExtend = false,
+    this.title,
+    this.note,
   });
 
   final ChooseBowler question;
+  final String? title;
+  final String? note;
   final InningsState innings;
   final NameOf nameOf;
   final bool canExtend;
@@ -194,8 +202,11 @@ class BowlerSheet extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _SheetTitle(
-          q.midOver ? 'Who finishes the over?' : 'Next bowler',
-          subtitle: q.eligible.isEmpty ? 'Nobody is eligible to bowl.' : null,
+          title ?? (q.midOver ? 'Who finishes the over?' : 'Next bowler'),
+          subtitle: q.eligible.isEmpty
+              ? 'Everyone has bowled their overs. Choose who the umpire '
+                    'allowed.'
+              : note,
         ),
         Flexible(
           child: ListView(
@@ -204,14 +215,10 @@ class BowlerSheet extends StatelessWidget {
               for (final id in order)
                 ListTile(
                   key: Key('bowler-$id'),
-                  tileColor: id == q.suggested
-                      ? colors.runs.withValues(alpha: 0.12)
-                      : null,
+                  tileColor: id == q.suggested ? colors.key : null,
                   title: Text(nameOf(id)),
                   subtitle: Text(figures(id)),
-                  trailing: id == q.suggested
-                      ? Text('Suggested', style: TextStyle(color: colors.runs))
-                      : null,
+                  trailing: id == q.suggested ? const Text('Suggested') : null,
                   onTap: () => Navigator.pop(context, BowlerSelected(id)),
                 ),
               for (final e in q.ineligible.entries)
@@ -310,6 +317,8 @@ class WicketSheet extends StatefulWidget {
 class _WicketSheetState extends State<WicketSheet> {
   DismissalKind? _kind;
   String? _batter;
+  String? _fielder;
+  var _crossed = false;
 
   static const _main = [
     DismissalKind.caught,
@@ -332,6 +341,7 @@ class _WicketSheetState extends State<WicketSheet> {
       kind: kind,
       batterId: batter ?? _batter ?? _striker,
       fielderId: fielder,
+      crossed: _crossed && kind == DismissalKind.runOut,
     );
     Navigator.pop(
       context,
@@ -353,9 +363,8 @@ class _WicketSheetState extends State<WicketSheet> {
     final kind = _kind;
     final nonStriker = widget.innings.nonStrikerId;
     if (kind == null) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      return ListView(
+        shrinkWrap: true,
         children: [
           _SheetTitle(
             'How was ${widget.nameOf(_striker)} out?',
@@ -368,13 +377,15 @@ class _WicketSheetState extends State<WicketSheet> {
                   }}',
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: GridView.count(
-              crossAxisCount: 2,
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: GridView(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                mainAxisExtent: 56,
+              ),
               shrinkWrap: true,
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              childAspectRatio: 3,
               physics: const NeverScrollableScrollPhysics(),
               children: [
                 for (final k in [..._main, ..._other])
@@ -414,13 +425,53 @@ class _WicketSheetState extends State<WicketSheet> {
 
     if (kind == DismissalKind.runOut ||
         kind == DismissalKind.obstructingTheField) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      final runOut = kind == DismissalKind.runOut;
+      return ListView(
+        shrinkWrap: true,
         children: [
-          const _SheetTitle('Runs completed before the wicket'),
+          _SheetTitle(
+            runOut ? 'Run out: runs completed?' : 'Runs completed?',
+            subtitle: 'Not counting the run they were out on',
+          ),
+          if (runOut) ...[
+            SwitchListTile(
+              key: const Key('crossed'),
+              title: const Text('They had crossed'),
+              subtitle: const Text(
+                'The batters had passed each other on that last run',
+              ),
+              value: _crossed,
+              onChanged: (v) => setState(() => _crossed = v),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+              child: Text(
+                'Fielder, if you know',
+                style: TextStyle(color: context.colors.muted, fontSize: 14),
+              ),
+            ),
+            SizedBox(
+              height: 48,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                itemCount: widget.fielders.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, i) {
+                  final id = widget.fielders[i];
+                  return ChoiceChip(
+                    key: Key('runOutBy-$id'),
+                    label: Text(widget.nameOf(id)),
+                    selected: _fielder == id,
+                    onSelected: (on) =>
+                        setState(() => _fielder = on ? id : null),
+                  );
+                },
+              ),
+            ),
+          ],
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
             child: Row(
               children: [
                 for (final r in [0, 1, 2, 3]) ...[
@@ -429,7 +480,9 @@ class _WicketSheetState extends State<WicketSheet> {
                     child: _Choice(
                       key: Key('completed-$r'),
                       label: '$r',
-                      onTap: () => _finish(runs: r, batter: _batter),
+                      numeral: true,
+                      onTap: () =>
+                          _finish(runs: r, batter: _batter, fielder: _fielder),
                     ),
                   ),
                 ],
@@ -473,35 +526,50 @@ class _WicketSheetState extends State<WicketSheet> {
 }
 
 class _Choice extends StatelessWidget {
-  const _Choice({super.key, required this.label, required this.onTap});
+  const _Choice({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.numeral = false,
+  });
 
   final String label;
   final VoidCallback? onTap;
+  final bool numeral;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    const shape = BorderRadius.all(AppRadius.control);
     return Material(
-      color: colors.key.withValues(
-        alpha: colors.key.a * (onTap == null ? 0.35 : 1),
-      ),
+      color: onTap == null ? colors.surface : colors.key,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: colors.glassBorder),
+        borderRadius: shape,
+        side: BorderSide(color: colors.line, width: colors.edge),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: shape,
         onTap: onTap,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: 16,
-                color: colors.foreground.withValues(
-                  alpha: onTap == null ? 0.45 : 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 54),
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontFamily: numeral ? AppFonts.display : AppFonts.body,
+                    fontWeight: numeral ? FontWeight.w800 : FontWeight.w600,
+                    fontSize: numeral ? 28 : 16,
+                    height: 1.1,
+                    color: onTap == null ? colors.muted : colors.foreground,
+                    decoration: onTap == null && !numeral
+                        ? TextDecoration.lineThrough
+                        : null,
+                  ),
                 ),
               ),
             ),
@@ -514,6 +582,7 @@ class _Choice extends StatelessWidget {
 
 /// Less common actions, grouped as a scorer thinks of them.
 enum MoreAction {
+  fourRun,
   fiveRuns,
   swapStrike,
   retire,
@@ -567,6 +636,12 @@ class MoreSheet extends StatelessWidget {
             children: [
               const _Group('Batting'),
               item(
+                MoreAction.fourRun,
+                Icons.directions_run,
+                'All-run four',
+                'Four run between the wickets, not a boundary',
+              ),
+              item(
                 MoreAction.fiveRuns,
                 Icons.exposure_plus_1,
                 '5 runs',
@@ -600,8 +675,8 @@ class MoreSheet extends StatelessWidget {
               item(
                 MoreAction.changeBowler,
                 Icons.person_remove_outlined,
-                'Change bowler mid-over',
-                'The bowler cannot finish the over',
+                'Change bowler',
+                'A wrong choice, or they cannot finish the over',
               ),
               item(
                 MoreAction.overCalledEarly,
@@ -691,16 +766,8 @@ class _Group extends StatelessWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
-    child: Text(
-      label.toUpperCase(),
-      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-        color: context.colors.muted,
-        letterSpacing: 1.2,
-      ),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      SectionTitle(label, padding: const EdgeInsets.fromLTRB(20, 16, 20, 4));
 }
 
 typedef Choice<T> = ({T value, String label, String? detail, Key? key});
@@ -799,10 +866,10 @@ class _EditBallSheetState extends State<EditBallSheet> {
     final dismissal = widget.ball.delivery.dismissal;
     const extras = [
       (ArmedExtra.none, 'Off bat'),
-      (ArmedExtra.wide, 'Wd'),
-      (ArmedExtra.noBall, 'Nb'),
-      (ArmedExtra.byes, 'B'),
-      (ArmedExtra.legByes, 'LB'),
+      (ArmedExtra.wide, 'Wide'),
+      (ArmedExtra.noBall, 'No ball'),
+      (ArmedExtra.byes, 'Byes'),
+      (ArmedExtra.legByes, 'Leg byes'),
     ];
     final selected = switch (_extra) {
       ArmedExtra.noBallByes || ArmedExtra.noBallLegByes => ArmedExtra.noBall,
@@ -820,14 +887,11 @@ class _EditBallSheetState extends State<EditBallSheet> {
                 '${widget.nameOf(widget.ball.strikerId)}',
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
             child: SegmentedButton<bool>(
               segments: const [
                 ButtonSegment(value: false, label: Text('Change it')),
-                ButtonSegment(
-                  value: true,
-                  label: Text('Add a missed ball before'),
-                ),
+                ButtonSegment(value: true, label: Text('Add a ball before')),
               ],
               selected: {_insert},
               onSelectionChanged: (v) => setState(() => _insert = v.single),
@@ -835,9 +899,10 @@ class _EditBallSheetState extends State<EditBallSheet> {
           ),
           const SizedBox(height: 12),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Wrap(
               spacing: 8,
+              runSpacing: 4,
               children: [
                 for (final (e, label) in extras)
                   ChoiceChip(
@@ -857,7 +922,14 @@ class _EditBallSheetState extends State<EditBallSheet> {
               onChanged: (v) => setState(() => _keepWicket = v),
             ),
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+            child: Text(
+              _insert ? 'Runs off the missed ball' : 'What it should be',
+              style: TextStyle(color: colors.muted, fontSize: 14),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
             child: Row(
               children: [
                 for (final r in [0, 1, 2, 3, 4, 5, 6]) ...[
@@ -866,6 +938,7 @@ class _EditBallSheetState extends State<EditBallSheet> {
                     child: _Choice(
                       key: Key('edit-runs$r'),
                       label: '$r',
+                      numeral: true,
                       onTap:
                           (r == 6 && !_extra.allowsSix) ||
                               (r == 0 && !_extra.allowsZero)

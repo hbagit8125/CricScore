@@ -1,13 +1,18 @@
 import 'package:cricket_engine/cricket_engine.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../core/ui/glass.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/ui/scoreboard.dart';
+import '../../core/ui/ui.dart';
 import '../../data/providers.dart';
+import '../scoring/correct_ball.dart';
 import '../scoring/scoring_logic.dart';
 import '../scoring/widgets/score_panels.dart';
 import 'charts.dart';
+import 'scorecard_text.dart';
 
 /// The full scorecard: one tab per innings, then the charts.
 class ScorecardScreen extends ConsumerWidget {
@@ -20,7 +25,7 @@ class ScorecardScreen extends ConsumerWidget {
     final async = ref.watch(matchControllerProvider(matchId));
     final match = async.value;
     if (match == null) {
-      return GlassScaffold(
+      return Scaffold(
         appBar: AppBar(),
         body: async.hasError
             ? const Center(child: Text('This match could not be opened.'))
@@ -41,12 +46,36 @@ class ScorecardScreen extends ConsumerWidget {
         state.substitutions.isNotEmpty;
     return DefaultTabController(
       length: innings.length + 1 + (summary ? 1 : 0),
-      child: GlassScaffold(
+      child: Scaffold(
         appBar: AppBar(
-          title: Text('${setup.teamA.name} v ${setup.teamB.name}'),
+          title: Text(
+            '${setup.teamA.name} v ${setup.teamB.name}',
+            style: const TextStyle(fontSize: 20),
+          ),
+          actions: [
+            TextButton(
+              key: const Key('copyScorecard'),
+              style: TextButton.styleFrom(
+                foregroundColor: context.colors.onBoard,
+              ),
+              onPressed: () async {
+                await Clipboard.setData(
+                  ClipboardData(text: scorecardText(match)),
+                );
+                if (context.mounted) {
+                  showMessage(
+                    context,
+                    'Scorecard copied. Paste it into any chat.',
+                  );
+                }
+              },
+              child: const Text('Copy'),
+            ),
+            const SizedBox(width: 8),
+          ],
           bottom: TabBar(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            labelPadding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            labelPadding: const EdgeInsets.symmetric(horizontal: 12),
             isScrollable: true,
             tabAlignment: TabAlignment.start,
             tabs: [
@@ -59,13 +88,18 @@ class ScorecardScreen extends ConsumerWidget {
         body: Column(
           children: [
             if (result != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                child: Text(
-                  result.describe(setup),
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleLarge?.copyWith(color: context.colors.runs),
+              ColoredBox(
+                color: context.colors.accent,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
+                  child: Text(
+                    result.describe(setup),
+                    style: TextStyle(
+                      color: context.colors.onAccent,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ),
             Expanded(
@@ -73,7 +107,16 @@ class ScorecardScreen extends ConsumerWidget {
                 children: [
                   if (summary) _Summary(match: match, innings: innings),
                   for (final inn in innings)
-                    _InningsCard(match: match, innings: inn),
+                    _InningsCard(
+                      match: match,
+                      innings: inn,
+                      onBallTap: (ball) => correctBall(
+                        context,
+                        ref.read(matchControllerProvider(matchId).notifier),
+                        match,
+                        ball,
+                      ),
+                    ),
                   ChartsView(match: match),
                 ],
               ),
@@ -104,10 +147,15 @@ extension on InningsState {
 }
 
 class _InningsCard extends StatelessWidget {
-  const _InningsCard({required this.match, required this.innings});
+  const _InningsCard({
+    required this.match,
+    required this.innings,
+    required this.onBallTap,
+  });
 
   final Match match;
   final InningsState innings;
+  final ValueChanged<DeliveryRecord> onBallTap;
 
   @override
   Widget build(BuildContext context) {
@@ -115,186 +163,255 @@ class _InningsCard extends StatelessWidget {
     final setup = match.setup;
     final nameOf = nameLookup(setup);
     final colors = context.colors;
-    final text = Theme.of(context).textTheme;
     final batted = inn.batters.map((b) => b.playerId).toSet();
     final yetToBat = [
       for (final id in playingIds(match.state, inn.battingTeamId))
         if (!batted.contains(id)) id,
     ];
     final e = inn.extras;
-    final muted = TextStyle(color: colors.muted);
-    Widget panel(List<Widget> children, {Color? tint}) => GlassPanel(
-      tint: tint,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: children,
-      ),
-    );
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+    final muted = TextStyle(color: colors.muted, fontSize: 14);
+    return _Page(
       children: [
-        panel(tint: colors.runs, [
-          Text(
-            '${inningsScore(inn)}  (${oversLabel(inn)})',
-            style: text.headlineMedium,
-          ),
-          Text(
-            [
-              'Run rate ${inn.runRate.toStringAsFixed(2)}',
-              if (inn.target != null) 'Target ${inn.target}',
-            ].join(' · '),
-            style: muted,
-          ),
-        ]),
-        const _Heading('Batting'),
-        panel([
-          _Table(
-            header: const ['Batter', 'R', 'B', '4s', '6s', 'SR'],
-            rows: [
-              for (final b in inn.batters)
-                _Row(
-                  key: Key('bat-${b.playerId}'),
-                  title: nameOf(b.playerId),
-                  subtitle: howOut(b, nameOf),
-                  bold: b.status == BatterStatus.batting,
-                  cells: [
-                    '${b.runs}',
-                    '${b.balls}',
-                    '${b.fours}',
-                    '${b.sixes}',
-                    b.strikeRate.toStringAsFixed(1),
-                  ],
+        ColoredBox(
+          color: colors.board,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: ScorePlates(
+                    runs: inn.runs,
+                    wickets: inn.wickets,
+                    height: 64,
+                  ),
                 ),
-            ],
-          ),
-          Divider(color: colors.line, height: 16),
-          _Line(
-            'Extras',
-            '${e.total}',
-            detail:
-                'wd ${e.wides}, nb ${e.noBalls}, b ${e.byes}, '
-                'lb ${e.legByes}${e.penalty > 0 ? ', pen ${e.penalty}' : ''}',
-          ),
-          _Line(
-            'Total',
-            '${inn.runs}/${inn.wickets}',
-            detail: oversLabel(inn),
-            bold: true,
-          ),
-          if (yetToBat.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(
-              '${inn.isClosed ? 'Did not bat' : 'Yet to bat'}: '
-              '${yetToBat.map(nameOf).join(', ')}',
-              style: muted,
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 2,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.bottomRight,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          oversLabel(inn),
+                          style: TextStyle(
+                            fontFamily: AppFonts.display,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 24,
+                            height: 1.15,
+                            color: colors.onBoard,
+                          ),
+                        ),
+                        Text(
+                          inn.endReason == InningsEndReason.declared
+                              ? 'Declared'
+                              : inn.target != null
+                              ? 'Target ${inn.target}'
+                              : 'Run rate ${inn.runRate.toStringAsFixed(2)}',
+                          style: TextStyle(
+                            color: colors.boardMuted,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ]),
-        if (inn.fallOfWickets.isNotEmpty) ...[
-          const _Heading('Fall of wickets'),
-          panel([
-            Text(
-              [
-                for (final f in inn.fallOfWickets)
-                  '${f.wicket}-${f.runs} (${nameOf(f.batterId)}, '
-                      '${formatOvers(f.legalBalls, inn.ballsPerOver)})',
-              ].join(' · '),
-            ),
-          ]),
-        ],
-        if (inn.bowlers.isNotEmpty) ...[
-          const _Heading('Bowling'),
-          panel([
+          ),
+        ),
+        const SectionTitle('Batting'),
+        Ruled(
+          padding: _rowPadding,
+          children: [
             _Table(
-              header: const ['Bowler', 'O', 'M', 'R', 'W', 'Econ'],
+              header: const ['Batter', 'R', 'B', '4s', '6s', 'SR'],
               rows: [
-                for (final b in inn.bowlers)
+                for (final b in inn.batters)
                   _Row(
-                    key: Key('bowl-${b.playerId}'),
+                    key: Key('bat-${b.playerId}'),
                     title: nameOf(b.playerId),
-                    subtitle: [
-                      if (b.wides > 0) '${b.wides} wd',
-                      if (b.noBalls > 0) '${b.noBalls} nb',
-                      '${b.dots} dots',
-                    ].join(', '),
+                    subtitle: howOut(b, nameOf),
+                    bold: b.status == BatterStatus.batting,
                     cells: [
-                      formatOvers(b.legalBalls, inn.ballsPerOver),
-                      '${b.maidens}',
                       '${b.runs}',
-                      '${b.wickets}',
-                      b.economy(inn.ballsPerOver).toStringAsFixed(2),
+                      '${b.balls}',
+                      '${b.fours}',
+                      '${b.sixes}',
+                      b.strikeRate.toStringAsFixed(0),
                     ],
                   ),
               ],
             ),
-          ]),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 6),
+              child: Divider(),
+            ),
+            _Line(
+              'Extras',
+              '${e.total}',
+              detail:
+                  'wd ${e.wides}, nb ${e.noBalls}, b ${e.byes}, '
+                  'lb ${e.legByes}${e.penalty > 0 ? ', pen ${e.penalty}' : ''}',
+            ),
+            _Line(
+              'Total',
+              '${inn.runs}/${inn.wickets}',
+              detail: oversLabel(inn),
+              bold: true,
+            ),
+            if (yetToBat.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                '${inn.isClosed ? 'Did not bat' : 'Yet to bat'}: '
+                '${yetToBat.map(nameOf).join(', ')}',
+                style: muted,
+              ),
+            ],
+          ],
+        ),
+        if (inn.bowlers.isNotEmpty) ...[
+          const SectionTitle('Bowling'),
+          Ruled(
+            padding: _rowPadding,
+            children: [
+              _Table(
+                header: const ['Bowler', 'O', 'M', 'R', 'W', 'Econ'],
+                rows: [
+                  for (final b in inn.bowlers)
+                    _Row(
+                      key: Key('bowl-${b.playerId}'),
+                      title: nameOf(b.playerId),
+                      subtitle: [
+                        '${b.dots} ${b.dots == 1 ? 'dot' : 'dots'}',
+                        if (b.wides > 0) '${b.wides} wd',
+                        if (b.noBalls > 0) '${b.noBalls} nb',
+                      ].join(', '),
+                      cells: [
+                        formatOvers(b.legalBalls, inn.ballsPerOver),
+                        '${b.maidens}',
+                        '${b.runs}',
+                        '${b.wickets}',
+                        b.economy(inn.ballsPerOver).toStringAsFixed(1),
+                      ],
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ],
+        if (inn.fallOfWickets.isNotEmpty) ...[
+          const SectionTitle('Fall of wickets'),
+          Ruled(
+            padding: _rowPadding,
+            children: [
+              for (final f in inn.fallOfWickets)
+                _Line(
+                  nameOf(f.batterId),
+                  '${f.wicket}-${f.runs}',
+                  detail: '${formatOvers(f.legalBalls, inn.ballsPerOver)} ov',
+                ),
+            ],
+          ),
         ],
         if (inn.partnerships.isNotEmpty) ...[
-          const _Heading('Partnerships'),
-          panel([
-            for (final p in inn.partnerships)
-              _Line(
-                p.batterIds.map(nameOf).join(' & '),
-                '${p.runs} (${p.balls})',
-              ),
-          ]),
+          const SectionTitle('Partnerships'),
+          Ruled(
+            padding: _rowPadding,
+            children: [
+              for (final p in inn.partnerships)
+                _Line(
+                  p.batterIds.map(nameOf).join(' and '),
+                  '${p.runs} (${p.balls})',
+                ),
+            ],
+          ),
         ],
         if (inn.overs.isNotEmpty) ...[
-          const _Heading('Overs'),
-          panel([
-            for (final over in inn.overs.reversed)
-              if (over.deliveries.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(
-                        width: 84,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+          const SectionTitle(
+            'Overs',
+            padding: EdgeInsets.fromLTRB(20, 26, 20, 0),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 2, 20, 8),
+            child: Text('Tap a ball to correct it.', style: muted),
+          ),
+          Ruled(
+            padding: _rowPadding,
+            children: [
+              for (final over in inn.overs.reversed)
+                if (over.deliveries.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
                           children: [
                             Text(
                               'Over ${over.number}',
                               style: const TextStyle(
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                over.bowlerIds.map(nameOf).join(', '),
+                                overflow: TextOverflow.ellipsis,
+                                style: muted,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
                             Text(
-                              '${over.runs} runs',
-                              style: muted.copyWith(fontSize: 12),
+                              '${over.runs} ${over.runs == 1 ? 'run' : 'runs'}',
+                              style: muted,
                             ),
                           ],
                         ),
-                      ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        Wrap(
                           children: [
-                            Text(
-                              over.bowlerIds.map(nameOf).join(', '),
-                              style: muted.copyWith(fontSize: 12),
-                            ),
-                            const SizedBox(height: 4),
-                            Wrap(
-                              spacing: 4,
-                              runSpacing: 4,
-                              children: [
-                                for (final d in over.deliveries)
-                                  BallChip(record: d, rules: setup.rules),
-                              ],
-                            ),
+                            for (final d in over.deliveries)
+                              BallMark(
+                                key: Key('ball-${d.eventIndex}'),
+                                record: d,
+                                rules: setup.rules,
+                                onTap: () => onBallTap(d),
+                              ),
                           ],
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-          ]),
+            ],
+          ),
         ],
       ],
     );
   }
+}
+
+const _rowPadding = EdgeInsets.symmetric(horizontal: 20, vertical: 10);
+
+/// One tab: a scrolling page with room at the end for the home bar.
+class _Page extends StatelessWidget {
+  const _Page({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: EdgeInsets.only(bottom: 32 + MediaQuery.paddingOf(context).bottom),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    ),
+  );
 }
 
 /// Every innings total, the close of play each day, and substitutions.
@@ -313,18 +430,14 @@ class _Summary extends StatelessWidget {
     final bpo = setup.rules.ballsPerOver;
     String overs(int balls) =>
         bpo == 5 ? '$balls balls' : '${formatOvers(balls, bpo)} ov';
-    Widget panel(List<Widget> children) => GlassPanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: children,
-      ),
-    );
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+    Widget panel(List<Widget> children) =>
+        Ruled(padding: _rowPadding, children: children);
+    return _Page(
       children: [
+        const SizedBox(height: 16),
         panel([
           Text(
-            [setup.rules.name, ?dayLabel(state)].join(' · '),
+            [setup.rules.name, ?dayLabel(state)].join(', '),
             style: TextStyle(color: colors.muted),
           ),
           const SizedBox(height: 6),
@@ -340,7 +453,7 @@ class _Summary extends StatelessWidget {
             ),
         ]),
         if (state.closeOfPlay.isNotEmpty) ...[
-          const _Heading('Close of play'),
+          const SectionTitle('Close of play'),
           panel([
             for (final s in state.closeOfPlay)
               _Line(
@@ -351,7 +464,7 @@ class _Summary extends StatelessWidget {
           ]),
         ],
         if (state.stoppages.any((s) => s.kind != StoppageKind.stumps)) ...[
-          const _Heading('Breaks in play'),
+          const SectionTitle('Breaks in play'),
           panel([
             for (final s in state.stoppages)
               if (s.kind != StoppageKind.stumps)
@@ -363,7 +476,7 @@ class _Summary extends StatelessWidget {
           ]),
         ],
         if (state.substitutions.isNotEmpty) ...[
-          const _Heading('Substitutes'),
+          const SectionTitle('Substitutes'),
           panel([
             for (final sub in state.substitutions)
               _Line(
@@ -380,24 +493,6 @@ class _Summary extends StatelessWidget {
       ],
     );
   }
-}
-
-class _Heading extends StatelessWidget {
-  const _Heading(this.label);
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 22, bottom: 8, left: 4),
-    child: Text(
-      label.toUpperCase(),
-      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-        color: context.colors.muted,
-        letterSpacing: 1.2,
-      ),
-    ),
-  );
 }
 
 class _Line extends StatelessWidget {
@@ -443,7 +538,7 @@ class _Line extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: context.colors.muted,
-                        fontSize: 13,
+                        fontSize: 14,
                       ),
                     ),
                   ),
@@ -488,23 +583,37 @@ class _Table extends StatelessWidget {
   final List<String> header;
   final List<_Row> rows;
 
-  static const _widths = [36.0, 36.0, 32.0, 32.0, 50.0];
+  static const _widths = [38.0, 36.0, 32.0, 32.0, 44.0];
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    const numbers = TextStyle(fontFeatures: [FontFeature.tabularFigures()]);
+    const numbers = TextStyle(fontSize: 15);
     Widget cells(List<String> values, TextStyle style) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         for (var i = 0; i < values.length; i++)
           SizedBox(
             width: _widths[i],
-            child: Text(values[i], textAlign: TextAlign.right, style: style),
+            child: Padding(
+              padding: const EdgeInsets.only(left: 6),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  values[i],
+                  maxLines: 1,
+                  // Runs, then wickets, are what people look for first.
+                  style: i == (header.first == 'Batter' ? 0 : 3)
+                      ? style.copyWith(fontWeight: FontWeight.w700)
+                      : style,
+                ),
+              ),
+            ),
           ),
       ],
     );
-    final headStyle = TextStyle(color: colors.muted, fontSize: 12);
+    final headStyle = TextStyle(color: colors.muted, fontSize: 13);
     return Column(
       children: [
         Row(
@@ -513,7 +622,10 @@ class _Table extends StatelessWidget {
             cells(header.sublist(1), headStyle),
           ],
         ),
-        Divider(color: colors.line, height: 12),
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 6),
+          child: Divider(),
+        ),
         for (final r in rows)
           Padding(
             key: r.key,
@@ -528,6 +640,7 @@ class _Table extends StatelessWidget {
                         r.title,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
+                          fontSize: 16,
                           fontWeight: r.bold
                               ? FontWeight.w700
                               : FontWeight.w500,
@@ -536,7 +649,7 @@ class _Table extends StatelessWidget {
                       Text(
                         r.subtitle,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: colors.muted, fontSize: 12),
+                        style: TextStyle(color: colors.muted, fontSize: 13),
                       ),
                     ],
                   ),

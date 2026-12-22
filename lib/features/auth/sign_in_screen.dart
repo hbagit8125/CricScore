@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/auth_providers.dart';
 import '../../auth/auth_service.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/ui/glass.dart';
+import '../../core/ui/scoreboard.dart';
+import '../../core/ui/ui.dart';
 
 enum _Mode { signIn, createAccount }
 
@@ -24,6 +26,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   final _password = TextEditingController();
   var _mode = _Mode.signIn;
   var _busy = false;
+  var _showPassword = false;
   String? _error;
   String? _notice;
 
@@ -92,172 +95,199 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     final text = Theme.of(context).textTheme;
     final creating = _mode == _Mode.createAccount;
 
-    return GlassScaffold(
-      body: SafeArea(
-        child: Center(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: SafeArea(
+          top: false,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: GlassPanel(
-                radius: 28,
-                padding: const EdgeInsets.fromLTRB(22, 28, 22, 16),
-                child: Form(
-                  key: _form,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Center(child: AppLogo(size: 64)),
-                      const SizedBox(height: 16),
-                      Text(
-                        'CricScore',
-                        textAlign: TextAlign.center,
-                        style: text.headlineMedium,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Sign in to keep your matches safe and share live scores.',
-                        textAlign: TextAlign.center,
-                        style: text.bodyMedium?.copyWith(color: colors.muted),
-                      ),
-                      const SizedBox(height: 28),
-                      OutlinedButton.icon(
-                        key: const Key('google'),
-                        onPressed: _busy ? null : _google,
-                        icon: const Icon(Icons.login),
-                        label: const Text('Continue with Google'),
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(52),
-                          foregroundColor: colors.foreground,
-                          backgroundColor: colors.key,
-                          side: BorderSide(color: colors.glassBorder),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
+            child: Form(
+              key: _form,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ColoredBox(
+                    color: colors.board,
+                    child: SafeArea(
+                      bottom: false,
+                      child: ContentWidth(
+                        max: 460,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 56, 20, 32),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Wordmark(size: 54),
+                              const SizedBox(height: 18),
+                              Text(
+                                'Score every ball. Your matches are saved on '
+                                'this phone and backed up to your account.',
+                                style: text.bodyMedium?.copyWith(
+                                  color: colors.boardMuted,
+                                  fontSize: 16,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                      const SizedBox(height: 20),
-                      Row(
+                    ),
+                  ),
+                  ContentWidth(
+                    max: 460,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Expanded(child: Divider(color: colors.line)),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: Text(
-                              'or with email',
-                              style: text.bodySmall?.copyWith(
-                                color: colors.muted,
+                          OutlinedButton(
+                            key: const Key('google'),
+                            onPressed: _busy ? null : _google,
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(54),
+                            ),
+                            child: const Text('Continue with Google'),
+                          ),
+                          const SizedBox(height: 24),
+                          Text(
+                            creating
+                                ? 'Create an account with email'
+                                : 'Or sign in with email',
+                            style: text.titleMedium,
+                          ),
+                          const SizedBox(height: 12),
+                          if (creating) ...[
+                            TextFormField(
+                              key: const Key('name'),
+                              controller: _name,
+                              textCapitalization: TextCapitalization.words,
+                              autofillHints: const [AutofillHints.name],
+                              decoration: const InputDecoration(
+                                labelText: 'Your name',
+                              ),
+                              validator: (v) => (v ?? '').trim().isEmpty
+                                  ? 'Enter your name.'
+                                  : null,
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          TextFormField(
+                            key: const Key('email'),
+                            controller: _email,
+                            keyboardType: TextInputType.emailAddress,
+                            autofillHints: const [AutofillHints.email],
+                            decoration: const InputDecoration(
+                              labelText: 'Email',
+                            ),
+                            validator: (v) => (v ?? '').trim().contains('@')
+                                ? null
+                                : 'Enter your email address.',
+                          ),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            key: const Key('password'),
+                            controller: _password,
+                            obscureText: !_showPassword,
+                            autofillHints: [
+                              if (creating)
+                                AutofillHints.newPassword
+                              else
+                                AutofillHints.password,
+                            ],
+                            decoration: InputDecoration(
+                              labelText: 'Password',
+                              helperText: creating
+                                  ? 'At least 6 characters'
+                                  : null,
+                              suffixIcon: IconButton(
+                                tooltip: _showPassword
+                                    ? 'Hide password'
+                                    : 'Show password',
+                                onPressed: () => setState(
+                                  () => _showPassword = !_showPassword,
+                                ),
+                                icon: Icon(
+                                  _showPassword
+                                      ? Icons.visibility_off_outlined
+                                      : Icons.visibility_outlined,
+                                ),
                               ),
                             ),
+                            validator: (v) => (v ?? '').length < 6
+                                ? 'Use at least 6 characters.'
+                                : null,
+                            onFieldSubmitted: (_) => _submitEmail(),
                           ),
-                          Expanded(child: Divider(color: colors.line)),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-                      if (creating) ...[
-                        TextFormField(
-                          key: const Key('name'),
-                          controller: _name,
-                          textCapitalization: TextCapitalization.words,
-                          autofillHints: const [AutofillHints.name],
-                          decoration: const InputDecoration(
-                            labelText: 'Your name',
+                          if (_error != null) ...[
+                            const SizedBox(height: 12),
+                            Text(
+                              _error!,
+                              key: const Key('error'),
+                              style: text.bodyMedium?.copyWith(
+                                color: colors.wicket,
+                              ),
+                            ),
+                          ],
+                          if (_notice != null) ...[
+                            const SizedBox(height: 12),
+                            Text(
+                              _notice!,
+                              style: text.bodyMedium?.copyWith(
+                                color: colors.runs,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 16),
+                          FilledButton(
+                            key: const Key('submit'),
+                            onPressed: _busy ? null : _submitEmail,
+                            child: _busy
+                                ? const SizedBox.square(
+                                    dimension: 22,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : Text(creating ? 'Create account' : 'Sign in'),
                           ),
-                          validator: (v) => (v ?? '').trim().isEmpty
-                              ? 'Enter your name.'
-                              : null,
-                        ),
-                        const SizedBox(height: 12),
-                      ],
-                      TextFormField(
-                        key: const Key('email'),
-                        controller: _email,
-                        keyboardType: TextInputType.emailAddress,
-                        autofillHints: const [AutofillHints.email],
-                        decoration: const InputDecoration(labelText: 'Email'),
-                        validator: (v) => (v ?? '').trim().contains('@')
-                            ? null
-                            : 'Enter your email address.',
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        key: const Key('password'),
-                        controller: _password,
-                        obscureText: true,
-                        autofillHints: [
-                          if (creating)
-                            AutofillHints.newPassword
-                          else
-                            AutofillHints.password,
-                        ],
-                        decoration: InputDecoration(
-                          labelText: 'Password',
-                          helperText: creating ? 'At least 6 characters' : null,
-                        ),
-                        validator: (v) => (v ?? '').length < 6
-                            ? 'Use at least 6 characters.'
-                            : null,
-                        onFieldSubmitted: (_) => _submitEmail(),
-                      ),
-                      if (_error != null) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          _error!,
-                          key: const Key('error'),
-                          style: text.bodyMedium?.copyWith(
-                            color: colors.wicket,
-                          ),
-                        ),
-                      ],
-                      if (_notice != null) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          _notice!,
-                          style: text.bodyMedium?.copyWith(color: colors.runs),
-                        ),
-                      ],
-                      const SizedBox(height: 20),
-                      FilledButton(
-                        key: const Key('submit'),
-                        onPressed: _busy ? null : _submitEmail,
-                        child: _busy
-                            ? const SizedBox.square(
-                                dimension: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
+                          const SizedBox(height: 8),
+                          // Wraps onto two lines on narrow screens or large text.
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            children: [
+                              TextButton(
+                                style: TextButton.styleFrom(
+                                  padding: EdgeInsets.zero,
                                 ),
-                              )
-                            : Text(creating ? 'Create account' : 'Sign in'),
-                      ),
-                      const SizedBox(height: 8),
-                      // Wraps onto two lines on narrow screens or large text.
-                      Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        children: [
-                          TextButton(
-                            onPressed: _busy
-                                ? null
-                                : () => setState(() {
-                                    _mode = creating
-                                        ? _Mode.signIn
-                                        : _Mode.createAccount;
-                                    _error = null;
-                                  }),
-                            child: Text(
-                              creating
-                                  ? 'I have an account'
-                                  : 'Create an account',
-                            ),
+                                onPressed: _busy
+                                    ? null
+                                    : () => setState(() {
+                                        _mode = creating
+                                            ? _Mode.signIn
+                                            : _Mode.createAccount;
+                                        _error = null;
+                                      }),
+                                child: Text(
+                                  creating
+                                      ? 'I have an account'
+                                      : 'Create an account',
+                                ),
+                              ),
+                              if (!creating)
+                                TextButton(
+                                  style: TextButton.styleFrom(
+                                    padding: EdgeInsets.zero,
+                                  ),
+                                  onPressed: _busy ? null : _resetPassword,
+                                  child: const Text('Forgot password?'),
+                                ),
+                            ],
                           ),
-                          if (!creating)
-                            TextButton(
-                              onPressed: _busy ? null : _resetPassword,
-                              child: const Text('Forgot password?'),
-                            ),
                         ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ),

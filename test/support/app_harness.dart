@@ -1,5 +1,6 @@
 import 'package:cric_score/app/app.dart';
 import 'package:cric_score/auth/auth_providers.dart';
+import 'package:cric_score/core/ui/scoreboard.dart';
 import 'package:cric_score/data/local/app_database.dart';
 import 'package:cric_score/data/providers.dart';
 import 'package:cric_score/sync/sync_providers.dart';
@@ -11,6 +12,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_auth.dart';
 import 'memory_cloud_store.dart';
+
+/// The score as shown on the plates, e.g. "1/0".
+Finder findScore(String score) => find.byWidgetPredicate(
+  (w) => w is ScorePlates && w.score == score,
+  description: 'score $score',
+);
 
 /// The whole app on an in-memory database, signed in as [FakeAuthService.testUser].
 class AppHarness {
@@ -26,9 +33,12 @@ class AppHarness {
   /// Taps made through [tap], for checking the tap budget.
   int taps = 0;
 
-  Future<void> start({Size size = const Size(420, 900)}) async {
-    tester.view.physicalSize = size;
-    tester.view.devicePixelRatio = 1;
+  Future<void> start({
+    Size size = const Size(420, 900),
+    double pixelRatio = 1,
+  }) async {
+    tester.view.physicalSize = size * pixelRatio;
+    tester.view.devicePixelRatio = pixelRatio;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(

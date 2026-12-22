@@ -6,22 +6,29 @@ import '../scoring_logic.dart';
 
 /// The scoring keypad. Always on screen; one tap records an ordinary ball.
 ///
-/// Extras arm first: Wd, Nb, B or LB light up, and the next runs key
-/// records the extra with those runs. Tapping the lit key again disarms it.
+/// Extras arm first: Wide, No ball, Byes or Leg byes light up, and the next
+/// runs key records the extra with those runs. Tapping the lit key again
+/// disarms it.
 class Keypad extends StatelessWidget {
   const Keypad({
     super.key,
     required this.armed,
+    required this.position,
     required this.onRuns,
     required this.onExtra,
     required this.onWicket,
     required this.onUndo,
     required this.onMore,
     required this.canUndo,
+    this.undoLabel = 'Undo',
     this.leftHanded = false,
+    this.compact = false,
   });
 
   final ArmedExtra armed;
+
+  /// The ball about to be bowled, e.g. "Over 4, ball 3".
+  final String position;
   final ValueChanged<int> onRuns;
   final ValueChanged<ArmedExtra> onExtra;
   final VoidCallback onWicket;
@@ -29,23 +36,33 @@ class Keypad extends StatelessWidget {
   final VoidCallback onMore;
   final bool canUndo;
 
+  /// Says what will be undone, e.g. "Undo 4".
+  final String undoLabel;
+
   /// Wicket and undo on the left, for scoring with the left thumb.
   final bool leftHanded;
+
+  /// Shorter keys, for small screens.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final tall = compact ? 48.0 : 58.0;
+    const low = 48.0;
     Widget runs(int n) => _Key(
       key: Key('runs$n'),
-      label: armed == ArmedExtra.none && n == 0 ? '0' : '$n',
+      label: '$n',
       semantics: _runsSemantics(n),
+      height: tall,
+      numeral: true,
       onTap: (n == 6 && !armed.allowsSix) || (n == 0 && !armed.allowsZero)
           ? null
           : () => onRuns(n),
       fill: n == 4 || n == 6 ? colors.runs : null,
       ink: n == 4 || n == 6 ? colors.onSemantic : null,
     );
-    Widget extra(String label, ArmedExtra e, String semantics) {
+    Widget extra(String label, ArmedExtra e) {
       final lit = switch (e) {
         ArmedExtra.byes =>
           armed == ArmedExtra.byes || armed == ArmedExtra.noBallByes,
@@ -60,142 +77,164 @@ class Keypad extends StatelessWidget {
       return _Key(
         key: Key('extra-${e.name}'),
         label: label,
-        semantics: semantics,
-        small: true,
+        semantics: label,
+        selected: lit,
+        height: low,
         onTap: () => onExtra(e),
         fill: lit ? colors.extras : null,
         ink: lit ? colors.onSemantic : colors.extras,
       );
     }
 
-    final actions = [
-      _Key(
-        key: const Key('wicket'),
-        label: 'W',
-        semantics: 'Wicket',
-        onTap: onWicket,
-        fill: colors.wicket,
-        ink: colors.onSemantic,
-      ),
-      _Key(
-        key: const Key('undo'),
-        label: 'Undo',
-        semantics: 'Undo last action',
-        onTap: canUndo ? onUndo : null,
-        small: true,
-        ink: colors.muted,
-      ),
-    ];
+    final wicket = _Key(
+      key: const Key('wicket'),
+      label: 'Wicket',
+      semantics: 'Wicket',
+      height: tall,
+      large: true,
+      onTap: onWicket,
+      fill: colors.wicket,
+      ink: colors.onSemantic,
+    );
+    final undo = _Key(
+      key: const Key('undo'),
+      label: undoLabel,
+      semantics: undoLabel,
+      height: low,
+      icon: Icons.undo_rounded,
+      onTap: canUndo ? onUndo : null,
+    );
+    final more = _Key(
+      key: const Key('more'),
+      label: 'More',
+      semantics: 'More actions',
+      height: low,
+      icon: Icons.more_horiz_rounded,
+      onTap: onMore,
+    );
+    final arming = armed != ArmedExtra.none;
     return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (armed != ArmedExtra.none)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              _armedHint(armed),
-              key: const Key('armedHint'),
-              style: TextStyle(
-                color: colors.extras,
-                fontWeight: FontWeight.w600,
-              ),
+        // Always one line, so the keys never move under the thumb.
+        Padding(
+          padding: const EdgeInsets.only(left: 2, bottom: 8),
+          child: Text(
+            arming ? _armedHint(armed) : position,
+            key: Key(arming ? 'armedHint' : 'nextBall'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 14,
+              color: arming ? colors.extras : colors.muted,
+              fontWeight: arming ? FontWeight.w700 : FontWeight.w500,
             ),
           ),
-        _Row([runs(0), runs(1), runs(2), runs(3)]),
+        ),
+        _Row([(1, runs(0)), (1, runs(1)), (1, runs(2)), (1, runs(3))]),
         _Row(
           leftHanded
-              ? [...actions.reversed, runs(4), runs(6)]
-              : [runs(4), runs(6), ...actions],
+              ? [(2, wicket), (1, runs(4)), (1, runs(6))]
+              : [(1, runs(4)), (1, runs(6)), (2, wicket)],
         ),
         _Row([
-          extra('Wd', ArmedExtra.wide, 'Wide'),
-          extra('Nb', ArmedExtra.noBall, 'No-ball'),
-          extra('B', ArmedExtra.byes, 'Byes'),
-          extra('LB', ArmedExtra.legByes, 'Leg byes'),
+          (1, extra('Wide', ArmedExtra.wide)),
+          (1, extra('No ball', ArmedExtra.noBall)),
+          (1, extra('Byes', ArmedExtra.byes)),
+          (1, extra('Leg byes', ArmedExtra.legByes)),
         ]),
-        SizedBox(
-          width: double.infinity,
-          height: 40,
-          child: OutlinedButton(
-            key: const Key('more'),
-            onPressed: onMore,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: colors.muted,
-              backgroundColor: colors.key.withValues(alpha: colors.key.a * 0.6),
-              side: BorderSide(color: colors.glassBorder),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-            child: const Text('More: retire, penalty, change bowler…'),
-          ),
+        // Undo is on the thumb's side, a row away from Wicket.
+        _Row(
+          leftHanded ? [(1, undo), (1, more)] : [(1, more), (1, undo)],
+          last: true,
         ),
       ],
     );
   }
 
   String _runsSemantics(int n) {
-    final what = switch (armed) {
-      ArmedExtra.none => n == 0 ? 'Dot ball' : '$n runs',
-      ArmedExtra.wide => n == 4 ? 'Wide to the boundary' : 'Wide and $n run',
+    final run = n == 1 ? 'run' : 'runs';
+    return switch (armed) {
+      ArmedExtra.none =>
+        n == 0
+            ? 'Dot ball'
+            : n == 4 || n == 6
+            ? '$n, boundary'
+            : '$n $run',
+      ArmedExtra.wide =>
+        n == 4
+            ? 'Wide to the boundary'
+            : n == 0
+            ? 'Wide, no runs taken'
+            : 'Wide and $n $run',
       ArmedExtra.noBall => 'No-ball and $n off the bat',
-      ArmedExtra.byes => '$n byes',
-      ArmedExtra.legByes => '$n leg byes',
-      ArmedExtra.noBallByes => 'No-ball and $n byes',
-      ArmedExtra.noBallLegByes => 'No-ball and $n leg byes',
+      ArmedExtra.byes => n == 1 ? '1 bye' : '$n byes',
+      ArmedExtra.legByes => n == 1 ? '1 leg bye' : '$n leg byes',
+      ArmedExtra.noBallByes => 'No-ball and $n ${n == 1 ? 'bye' : 'byes'}',
+      ArmedExtra.noBallLegByes =>
+        'No-ball and $n ${n == 1 ? 'leg bye' : 'leg byes'}',
     };
-    return what;
   }
 
   static String _armedHint(ArmedExtra e) => switch (e) {
-    ArmedExtra.wide => 'Wide: tap the runs taken (0 for none, 4 for boundary)',
-    ArmedExtra.noBall => 'No-ball: tap the runs off the bat',
-    ArmedExtra.byes => 'Byes: tap how many',
-    ArmedExtra.legByes => 'Leg byes: tap how many',
-    ArmedExtra.noBallByes => 'No-ball + byes: tap how many byes',
-    ArmedExtra.noBallLegByes => 'No-ball + leg byes: tap how many',
+    ArmedExtra.wide => 'Wide: now tap the runs they ran, or 0',
+    ArmedExtra.noBall => 'No ball: now tap the runs off the bat, or 0',
+    ArmedExtra.byes => 'Byes: now tap how many',
+    ArmedExtra.legByes => 'Leg byes: now tap how many',
+    ArmedExtra.noBallByes => 'No ball and byes: now tap how many byes',
+    ArmedExtra.noBallLegByes => 'No ball and leg byes: now tap how many',
     ArmedExtra.none => '',
   };
 }
 
 class _Row extends StatelessWidget {
-  const _Row(this.keys);
+  const _Row(this.keys, {this.last = false});
 
-  final List<Widget> keys;
+  final List<(int flex, Widget key)> keys;
+  final bool last;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
+    padding: EdgeInsets.only(bottom: last ? 0 : 8),
     child: Row(
       children: [
-        for (var i = 0; i < keys.length; i++) ...[
+        for (final (i, (flex, key)) in keys.indexed) ...[
           if (i > 0) const SizedBox(width: 8),
-          Expanded(child: keys[i]),
+          Expanded(flex: flex, child: key),
         ],
       ],
     ),
   );
 }
 
-/// One key: frosted glass, or a glowing colour for 4, 6 and W. Sinks a
-/// little under the thumb.
+/// One key: flat, with a solid colour for 4, 6 and Wicket. Sinks a little
+/// under the thumb.
 class _Key extends StatefulWidget {
   const _Key({
     super.key,
     required this.label,
     required this.semantics,
     required this.onTap,
+    required this.height,
     this.fill,
     this.ink,
-    this.small = false,
+    this.icon,
+    this.numeral = false,
+    this.large = false,
+    this.selected,
   });
 
   final String label;
   final String semantics;
   final VoidCallback? onTap;
+  final double height;
   final Color? fill;
   final Color? ink;
-  final bool small;
+  final IconData? icon;
+  final bool numeral;
+  final bool large;
+  final bool? selected;
 
   @override
   State<_Key> createState() => _KeyState();
@@ -212,63 +251,70 @@ class _KeyState extends State<_Key> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final enabled = widget.onTap != null;
-    final fill = widget.fill;
-    final base = (fill ?? colors.key).withValues(
-      alpha: enabled ? (fill ?? colors.key).a : (fill ?? colors.key).a * 0.35,
+    final base = widget.fill ?? colors.key;
+    final ink = widget.ink ?? colors.foreground;
+    const radius = BorderRadius.all(AppRadius.control);
+    final display = widget.numeral || widget.large;
+    final text = Text(
+      widget.label,
+      maxLines: 1,
+      softWrap: false,
+      style: TextStyle(
+        fontFamily: display ? AppFonts.display : AppFonts.body,
+        fontSize: widget.numeral
+            ? 34
+            : widget.large
+            ? 28
+            : 15,
+        height: 1.1,
+        fontWeight: display ? FontWeight.w800 : FontWeight.w700,
+        color: enabled ? ink : colors.muted,
+      ),
     );
-    final radius = BorderRadius.circular(18);
     return Semantics(
       button: true,
       label: widget.semantics,
+      selected: widget.selected,
       enabled: enabled,
+      onTap: widget.onTap,
       excludeSemantics: true,
       child: AnimatedScale(
-        scale: _down ? 0.94 : 1,
-        duration: const Duration(milliseconds: 90),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
+        scale: _down ? 0.95 : 1,
+        duration: const Duration(milliseconds: 80),
+        child: Material(
+          color: enabled ? base : colors.background,
+          shape: RoundedRectangleBorder(
             borderRadius: radius,
-            border: fill == null ? Border.all(color: colors.glassBorder) : null,
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Color.alphaBlend(
-                  Colors.white.withValues(alpha: colors.isGlass ? 0.10 : 0),
-                  base,
-                ),
-                base,
-              ],
-            ),
-            boxShadow: fill != null && enabled && colors.isGlass
-                ? [
-                    BoxShadow(
-                      color: fill.withValues(alpha: _down ? 0.25 : 0.45),
-                      blurRadius: _down ? 8 : 18,
-                      offset: const Offset(0, 4),
-                    ),
-                  ]
-                : null,
+            side: enabled && widget.fill != null
+                ? BorderSide.none
+                : BorderSide(color: colors.line, width: colors.edge),
           ),
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              borderRadius: radius,
-              onTap: widget.onTap,
-              onHighlightChanged: enabled ? _press : null,
-              child: SizedBox(
-                height: widget.small ? 50 : 62,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: widget.onTap,
+            onHighlightChanged: enabled ? _press : null,
+            child: SizedBox(
+              height: widget.height,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
                 child: Center(
-                  child: Text(
-                    widget.label,
-                    style: TextStyle(
-                      fontFamily: AppFonts.display,
-                      fontSize: widget.small ? 19 : 28,
-                      fontWeight: FontWeight.w700,
-                      color: (widget.ink ?? colors.foreground).withValues(
-                        alpha: enabled ? 1 : 0.45,
-                      ),
-                    ),
+                  // Labels stay on one line, whatever the text size.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: widget.icon == null
+                        ? text
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                widget.icon,
+                                size: 20,
+                                color: enabled ? ink : colors.muted,
+                              ),
+                              const SizedBox(width: 6),
+                              text,
+                            ],
+                          ),
                   ),
                 ),
               ),

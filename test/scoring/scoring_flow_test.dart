@@ -38,7 +38,7 @@ void main() {
     await startMatch(app);
     expect(app.taps, 4);
     expect(find.byKey(const Key('runs1')), findsOneWidget);
-    expect(find.text('0/0'), findsOneWidget);
+    expect(findScore('0/0'), findsOneWidget);
     expect(find.text('0.0 ov'), findsOneWidget);
     await app.stop();
   });
@@ -49,21 +49,21 @@ void main() {
     await startMatch(app);
 
     await app.tapKey('runs1');
-    expect(find.text('1/0'), findsOneWidget);
+    expect(findScore('1/0'), findsOneWidget);
     expect(find.text('0.1 ov'), findsOneWidget);
 
     // A wide with one run taken: two taps, two wides, not a ball.
     await app.tapKey('extra-wide');
     expect(find.byKey(const Key('armedHint')), findsOneWidget);
     await app.tapKey('runs1');
-    expect(find.text('3/0'), findsOneWidget);
+    expect(findScore('3/0'), findsOneWidget);
     expect(find.text('0.1 ov'), findsOneWidget);
     expect(find.text('2wd'), findsOneWidget);
 
     // A no-ball hit for four, then the free hit is shown.
     await app.tapKey('extra-noBall');
     await app.tapKey('runs4');
-    expect(find.text('8/0'), findsOneWidget);
+    expect(findScore('8/0'), findsOneWidget);
     expect(find.text('nb4'), findsOneWidget);
     expect(find.text('Free hit'), findsOneWidget);
 
@@ -77,7 +77,7 @@ void main() {
     );
     expect(six.onTap, isNull);
     await app.tapKey('runs2');
-    expect(find.text('10/0'), findsOneWidget);
+    expect(findScore('10/0'), findsOneWidget);
     expect(innings(tester).extras.byes, 2);
     await app.stop();
   });
@@ -94,14 +94,14 @@ void main() {
     await app.tapKey('wicket');
     await app.tapKey('out-bowled');
     expect(app.taps, 2);
-    expect(find.text('0/1'), findsOneWidget);
+    expect(findScore('0/1'), findsOneWidget);
     expect(find.textContaining('comes in'), findsOneWidget);
     final inn = innings(tester);
     expect(inn.strikerId, isNot(opener));
     expect(inn.strikerId, isNotNull);
 
     await app.tapKey('undo');
-    expect(find.text('0/0'), findsOneWidget);
+    expect(findScore('0/0'), findsOneWidget);
     expect(innings(tester).strikerId, opener);
     await app.stop();
   });
@@ -124,7 +124,7 @@ void main() {
     expect(out.dismissal!.fielderId, fielder.id);
 
     final suggested = innings(tester).strikerId!;
-    await app.tap(find.text('Change'));
+    await app.tapKey('changeBatter');
     final batting = current(
       tester,
     ).setup.team(innings(tester).battingTeamId).players;
@@ -147,7 +147,7 @@ void main() {
     await app.tapKey('out-runOut');
     await app.tapKey('outBatter-$nonStriker');
     await app.tapKey('completed-1');
-    expect(find.text('1/1'), findsOneWidget);
+    expect(findScore('1/1'), findsOneWidget);
     expect(innings(tester).batter(nonStriker)!.status, BatterStatus.out);
     await app.stop();
   });
@@ -255,7 +255,7 @@ void p3b() {
     final ball = innings(tester).overs.last.deliveries.single;
     await app.tapKey('ball-${ball.eventIndex}');
     await app.tapKey('edit-runs4');
-    expect(find.text('4/0'), findsOneWidget);
+    expect(findScore('4/0'), findsOneWidget);
     expect(innings(tester).batters.first.fours, 1);
     await app.stop();
   });
@@ -276,7 +276,7 @@ void p3b() {
     await app.tapKey('more');
     await app.tapInList('more-penalty');
     await app.tapKey('penalty-${innings(tester).battingTeamId}');
-    expect(find.text('5/0'), findsOneWidget);
+    expect(findScore('5/0'), findsOneWidget);
     await app.stop();
   });
 
@@ -341,7 +341,7 @@ void p3b() {
 
     await app.tapKey('scorecard');
     expect(find.byKey(Key('bat-$striker')), findsOneWidget);
-    expect(find.text('Fall of wickets'.toUpperCase()), findsNothing);
+    expect(find.text('Fall of wickets'), findsNothing);
     await tester.scrollUntilVisible(
       find.text('Over 1'),
       200,

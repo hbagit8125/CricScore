@@ -9,7 +9,8 @@ The app is being rebuilt in phases (see `docs/` for the plan). The rebuild lives
 ```
 lib/                      Flutter app
   app/                    App root and routes (go_router)
-  core/theme/             Colour tokens, fonts, light and dark themes
+  core/theme/             Colour tokens, fonts, light, dark and outdoor themes
+  core/ui/                The scoreboard and other shared pieces
   auth/                   Sign-in (Google, email) behind a small interface
   data/                   On-device storage: drift (SQLite) database, match and team repositories
   sync/                   Cloud sync with Firestore
@@ -17,7 +18,7 @@ firestore.rules           Who can read and change what in the cloud
 firebase/rules-tests/     Tests for those rules, run in the Firestore emulator
   features/<feature>/     One folder per screen area
 packages/cricket_engine/  Pure Dart scoring engine (no Flutter), tested on its own
-assets/fonts/             Barlow and Barlow Condensed (SIL Open Font License)
+assets/fonts/             Hanken Grotesk and Big Shoulders (SIL Open Font License)
 android/ ios/ web/        Platform projects
 .github/workflows/ci.yml  Format, analyze, test, then Android, iOS and web builds
 ```
@@ -82,6 +83,14 @@ flutter analyze
 flutter test
 cd packages/cricket_engine && dart test
 ```
+
+## Pictures of every screen
+
+```
+flutter test test/layout_test.dart --dart-define=SHOTS=true
+```
+
+saves every screen to `build/screenshots`, on small and large phones, in landscape, with large text and in every theme. The same test runs in CI without the pictures and fails if anything overflows or is too small to tap.
 
 ## App identifiers
 
