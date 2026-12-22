@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:cricket_engine/cricket_engine.dart';
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 
 import '../data/local/app_database.dart';
 import 'cloud_store.dart';
@@ -41,11 +43,13 @@ class SyncService {
   String get _teamsPath => 'users/$uid/teams';
 
   /// Everything, in a safe order: deletions, then downloads, then uploads.
-  Future<void> syncAll() async {
+  /// Returns the ids of the matches another device changed.
+  Future<Set<String>> syncAll() async {
     await _db.claimUnowned(uid);
     await pushDeletions();
-    await pull();
+    final changed = await pull();
     await pushPending();
+    return changed;
   }
 
   /// Uploads every match and team changed since the last upload.
@@ -53,10 +57,19 @@ class SyncService {
     final matches = await (_db.select(
       _db.matches,
     )..where((m) => m.ownerUid.equals(uid) & m.needsUpload)).get();
+    // One match the cloud refuses must not hold up the others.
+    Object? failure;
+    StackTrace? at;
     for (final m in matches) {
-      await pushMatch(m.id);
+      try {
+        await pushMatch(m.id);
+      } on Object catch (e, s) {
+        failure ??= e;
+        at ??= s;
+      }
     }
     await pushTeams();
+    if (failure != null) Error.throwWithStackTrace(failure, at!);
   }
 
   /// Uploads one match: its summary, events not yet in the cloud, and
@@ -66,15 +79,18 @@ class SyncService {
       _db.matches,
     )..where((m) => m.id.equals(id))).getSingleOrNull();
     if (row == null || row.ownerUid != uid) return;
-    final events =
-        await (_db.select(_db.matchEvents)
-              ..where(
-                (e) =>
-                    e.matchId.equals(id) &
-                    e.seq.isBiggerOrEqualValue(row.syncedEventCount),
-              )
-              ..orderBy([(e) => OrderingTerm.asc(e.seq)]))
-            .get();
+
+    // When another device wrote last, or deleted the match, the cloud may
+    // not hold what this one uploaded, so everything is sent again. Sending
+    // only the new balls would leave a mix of the two.
+    var from = row.syncedEventCount;
+    var stored = row.remoteEventCount;
+    final remote = await _cloud.get(matchPath(id));
+    if (remote == null || remote['scorerDeviceId'] != deviceId) {
+      from = 0;
+      stored = math.max(stored, remote?['eventCount'] as int? ?? 0);
+    }
+    final events = await _eventsFrom(id, from);
 
     final writes = <CloudWrite>[
       for (final e in events)
@@ -82,7 +98,7 @@ class SyncService {
           'seq': e.seq,
           'e': jsonDecode(e.json),
         }),
-      for (var seq = row.eventCount; seq < row.remoteEventCount; seq++)
+      for (var seq = row.eventCount; seq < stored; seq++)
         CloudDelete('${eventsPath(id)}/${seqId(seq)}'),
       // The summary goes last, so readers never see a count ahead of the
       // events actually stored.
@@ -109,17 +125,43 @@ class SyncService {
       await _cloud.commit(last ? chunk : [owner, ...chunk]);
     }
 
-    // Mark it synced only if nothing changed while uploading.
-    await (_db.update(
-      _db.matches,
-    )..where((m) => m.id.equals(id) & m.updatedAt.equals(row.updatedAt))).write(
-      MatchesCompanion(
-        syncedEventCount: Value(row.eventCount),
-        remoteEventCount: Value(row.eventCount),
-        needsUpload: const Value(false),
-      ),
-    );
+    // Mark it synced only if nothing changed while uploading. The contents
+    // are compared, because stored times are whole seconds and two balls
+    // can share one.
+    await _db.transaction(() async {
+      final now = await (_db.select(
+        _db.matches,
+      )..where((m) => m.id.equals(id))).getSingleOrNull();
+      if (now == null) return;
+      final same =
+          now.eventCount == row.eventCount &&
+          now.setupJson == row.setupJson &&
+          now.summary == row.summary &&
+          now.status == row.status &&
+          listEquals(await _eventsFrom(id, from), events);
+      await (_db.update(_db.matches)..where((m) => m.id.equals(id))).write(
+        same
+            ? MatchesCompanion(
+                syncedEventCount: Value(row.eventCount),
+                remoteEventCount: Value(row.eventCount),
+                needsUpload: const Value(false),
+              )
+            // Still to send, but the cloud now holds this many.
+            : MatchesCompanion(
+                syncedEventCount: Value(math.min(from, now.syncedEventCount)),
+                remoteEventCount: Value(row.eventCount),
+              ),
+      );
+    });
   }
+
+  Future<List<StoredEvent>> _eventsFrom(String id, int seq) =>
+      (_db.select(_db.matchEvents)
+            ..where(
+              (e) => e.matchId.equals(id) & e.seq.isBiggerOrEqualValue(seq),
+            )
+            ..orderBy([(e) => OrderingTerm.asc(e.seq)]))
+          .get();
 
   /// Removes matches deleted on this device from the cloud.
   Future<void> pushDeletions() async {
@@ -140,8 +182,10 @@ class SyncService {
   }
 
   /// Downloads matches and teams from other devices. A match with local
-  /// changes not yet uploaded is never overwritten.
-  Future<void> pull() async {
+  /// changes not yet uploaded is never overwritten. Returns the ids of the
+  /// matches that changed here.
+  Future<Set<String>> pull() async {
+    final changed = <String>{};
     final pendingDeletes = (await _db.pendingDeletions()).toSet();
     final remote = await _cloud.query(
       'matches',
@@ -163,16 +207,24 @@ class SyncService {
         if (local.needsUpload) continue; // unsent changes here win
         if (local.eventCount == eventCount &&
             local.syncedEventCount == eventCount &&
-            data['scorerDeviceId'] == deviceId) {
-          continue; // our own upload, already up to date
+            (data['scorerDeviceId'] == deviceId ||
+                _sameSecond(data['updatedAt'], local.updatedAt))) {
+          continue; // our own upload, or already downloaded
         }
       }
-      await _importMatch(doc.id, data, eventCount);
+      if (await _importMatch(doc.id, data, eventCount)) changed.add(doc.id);
     }
     await _pullTeams();
+    return changed;
   }
 
-  Future<void> _importMatch(
+  /// Times are stored here in whole seconds.
+  static bool _sameSecond(Object? remote, DateTime local) =>
+      remote is DateTime &&
+      remote.millisecondsSinceEpoch ~/ 1000 ==
+          local.millisecondsSinceEpoch ~/ 1000;
+
+  Future<bool> _importMatch(
     String id,
     Map<String, Object?> data,
     int eventCount,
@@ -182,7 +234,7 @@ class SyncService {
       orderBy: 'seq',
       limit: eventCount,
     );
-    if (events.length != eventCount) return; // still uploading
+    if (events.length != eventCount) return false; // still uploading
     await _db.transaction(() async {
       await _db
           .into(_db.matches)
@@ -217,6 +269,7 @@ class SyncService {
         ]);
       });
     });
+    return true;
   }
 
   /// Uploads saved teams changed on this device.

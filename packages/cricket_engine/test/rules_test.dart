@@ -46,6 +46,17 @@ void main() {
       expect(r.maxWickets, 5);
     });
 
+    test('small sides have no limit, so nobody runs out of bowlers', () {
+      for (final players in [2, 3, 4, 5]) {
+        final r = MatchRules.custom(overs: 20, playersPerSide: players);
+        expect(r.bowlerLimit, const NoBowlerLimit());
+      }
+      expect(
+        MatchRules.custom(overs: 20, playersPerSide: 6).bowlerLimit,
+        const FifthOfInnings(),
+      );
+    });
+
     test('last batter alone allows one more wicket', () {
       final r = MatchRules.custom(
         overs: 5,

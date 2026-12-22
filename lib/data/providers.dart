@@ -41,6 +41,11 @@ final matchListProvider = StreamProvider<List<MatchSummary>>(
   (ref) => ref.watch(matchRepositoryProvider).watchAll(),
 );
 
+/// A match as stored, for showing its score outside the scoring screen.
+final liveMatchProvider = StreamProvider.autoDispose.family<Match?, String>(
+  (ref, id) => ref.watch(matchRepositoryProvider).watch(id),
+);
+
 /// One match being scored. Every change is saved before it is shown, so
 /// what the scorer sees is always what is stored.
 class MatchController extends AsyncNotifier<Match> {
@@ -126,6 +131,8 @@ class MatchController extends AsyncNotifier<Match> {
     );
     final after = Match.replay(setup, before.events);
     await _repo.updateSetup(matchId, after);
+    // The saved team too, so the next match starts with the right name.
+    await ref.read(teamRepositoryProvider).renamePlayer(playerId, name.trim());
     state = AsyncData(after);
   });
 
@@ -162,6 +169,11 @@ class MatchController extends AsyncNotifier<Match> {
     });
     return id;
   }
+
+  /// Reads the match again after another device changed it.
+  Future<void> reload() => _serial(() async {
+    state = AsyncData(await _repo.load(matchId));
+  });
 
   /// Runs changes one at a time so taps in quick succession are stored in
   /// order.

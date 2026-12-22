@@ -134,6 +134,11 @@ describe('matches', () => {
   });
 });
 
+// The app treats this refusal as "no such match" (see FirestoreCloudStore).
+test('a match that does not exist cannot be read', async () => {
+  await assertFails(getDoc(doc(sam(), 'matches/none')));
+});
+
 describe('teams', () => {
   const team = { name: 'Lions', players: [{ id: 'a1', name: 'Sam' }] };
 

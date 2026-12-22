@@ -15,6 +15,12 @@ class MemoryCloudStore implements CloudStore {
   /// Sees every batch, for tests that check how writes are grouped.
   void Function(List<CloudWrite>)? onCommit;
 
+  /// Runs while a batch is on its way, for changes made during an upload.
+  Future<void>? Function()? beforeCommit;
+
+  /// Batches touching this path are refused, as by the security rules.
+  String? refuse;
+
   @override
   Future<Map<String, Object?>?> get(String path) async =>
       docs.containsKey(path) ? _copy(docs[path]!) : null;
@@ -49,7 +55,11 @@ class MemoryCloudStore implements CloudStore {
   @override
   Future<void> commit(List<CloudWrite> writes) async {
     if (failWith != null) throw failWith!;
+    if (refuse != null && writes.any((w) => w.path.startsWith(refuse!))) {
+      throw StateError('refused');
+    }
     onCommit?.call(writes);
+    await beforeCommit?.call();
     final now = clock();
     for (final w in writes) {
       switch (w) {

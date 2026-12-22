@@ -39,6 +39,8 @@ final class CloudDoc {
 /// The few cloud operations sync needs, so it can be tested without
 /// Firebase.
 abstract interface class CloudStore {
+  /// The document at [path], or null when there is none this account may
+  /// read.
   Future<Map<String, Object?>?> get(String path);
 
   /// Documents directly in [collection], optionally filtered on one field,
@@ -59,11 +61,22 @@ class FirestoreCloudStore implements CloudStore {
   FirestoreCloudStore(this._fs);
 
   final FirebaseFirestore _fs;
+  static const _fromServer = GetOptions(source: Source.server);
 
   @override
   Future<Map<String, Object?>?> get(String path) async {
-    final snap = await _fs.doc(path).get();
-    return snap.exists ? _fromFirestore(snap.data()!) : null;
+    try {
+      // From the server, so being offline is noticed at once instead of
+      // waiting on a write that cannot finish.
+      final snap = await _fs.doc(path).get(_fromServer);
+      return snap.exists ? _fromFirestore(snap.data()!) : null;
+    } on FirebaseException catch (e) {
+      // The security rules check the owner of the stored document, so they
+      // refuse one that does not exist. Without this, deleting a match that
+      // was never uploaded would stop all syncing.
+      if (e.code == 'permission-denied') return null;
+      rethrow;
+    }
   }
 
   @override
@@ -78,7 +91,7 @@ class FirestoreCloudStore implements CloudStore {
     if (whereField != null) q = q.where(whereField, isEqualTo: isEqualTo);
     if (orderBy != null) q = q.orderBy(orderBy);
     if (limit != null) q = q.limit(limit);
-    final snap = await q.get();
+    final snap = await q.get(_fromServer);
     return [
       for (final d in snap.docs) CloudDoc(d.id, _fromFirestore(d.data())),
     ];
