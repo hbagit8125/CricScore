@@ -3,6 +3,7 @@ on:
   push:
     branches: [qa-probe]
 concurrency: { group: probe, cancel-in-progress: true }
+permissions: { contents: write }
 jobs:
   probe:
     runs-on: ubuntu-latest
@@ -14,6 +15,9 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze test/probe || true
       - run: flutter test test/probe --reporter expanded --no-color --timeout 60s || true
-      - uses: actions/upload-artifact@v4
+      - name: Save screenshots to a temporary branch
         if: always()
-        with: { name: shots, path: build/screenshots, retention-days: 3 }
+        run: |
+          cd build/screenshots && git init -q -b qa-shots && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm shots
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" qa-shots
