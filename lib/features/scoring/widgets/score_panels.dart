@@ -47,110 +47,129 @@ class ScoreBoard extends StatelessWidget {
     final inn = innings;
     final headline = [?chaseLine(inn), ?lead].join(', ');
     final rrr = inn.requiredRunRate;
-    final small = TextStyle(color: colors.boardMuted, fontSize: 14);
-    return ColoredBox(
-      color: colors.board,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(20, compact ? 2 : 6, 20, 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    setup.team(inn.battingTeamId).name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: colors.onBoard,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                if (inn.kind == InningsKind.superOver) ...[
-                  const SizedBox(width: 8),
-                  Tag('Super over', fill: colors.accent, ink: colors.onAccent),
-                ],
-                if (inn.freeHitNext) ...[
-                  const SizedBox(width: 8),
-                  Tag('Free hit', fill: colors.accent, ink: colors.onAccent),
-                ],
-                if (day != null) ...[
-                  const SizedBox(width: 8),
-                  Text(day!, key: const Key('day'), style: small),
-                ],
-              ],
+    final small = TextStyle(color: colors.muted, fontSize: 14);
+    return GlassPanel(
+      child: Stack(
+        children: [
+          Positioned.fill(child: WaterLevel(level: inningsProgress(inn))),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              compact ? 8 : 14,
+              16,
+              compact ? 4 : 8,
             ),
-            SizedBox(height: compact ? 6 : 10),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  flex: 3,
-                  child: ScorePlates(
-                    runs: inn.runs,
-                    wickets: inn.wickets,
-                    height: compact ? 56 : 76,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  flex: 2,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.bottomRight,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          oversLabel(inn),
-                          key: const Key('overs'),
-                          maxLines: 1,
-                          style: TextStyle(
-                            fontFamily: AppFonts.display,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 26,
-                            height: 1.15,
-                            color: colors.onBoard,
-                          ),
-                        ),
-                        Text(
-                          'Run rate ${inn.runRate.toStringAsFixed(2)}',
-                          maxLines: 1,
-                          style: small,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            if (headline.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Text.rich(
-                TextSpan(
-                  text: headline,
-                  style: TextStyle(
-                    color: colors.accent,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
+                Row(
                   children: [
-                    if (rrr != null)
-                      TextSpan(
-                        text: '   at ${rrr.toStringAsFixed(2)} an over',
-                        style: small.copyWith(fontWeight: FontWeight.w500),
+                    Expanded(
+                      child: Text(
+                        setup.team(inn.battingTeamId).name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: colors.foreground,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
+                    ),
+                    if (inn.kind == InningsKind.superOver) ...[
+                      const SizedBox(width: 8),
+                      Tag(
+                        'Super over',
+                        fill: colors.accent,
+                        ink: colors.onAccent,
+                      ),
+                    ],
+                    if (inn.freeHitNext) ...[
+                      const SizedBox(width: 8),
+                      Tag(
+                        'Free hit',
+                        fill: colors.accent,
+                        ink: colors.onAccent,
+                      ),
+                    ],
+                    if (day != null) ...[
+                      const SizedBox(width: 8),
+                      Text(day!, key: const Key('day'), style: small),
+                    ],
                   ],
                 ),
-                key: const Key('headline'),
-              ),
-            ],
-            ?child,
-          ],
-        ),
+                SizedBox(height: compact ? 6 : 10),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: ScorePlates(
+                        runs: inn.runs,
+                        wickets: inn.wickets,
+                        height: compact ? 52 : 74,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 2,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.bottomRight,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              oversLabel(inn),
+                              key: const Key('overs'),
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontFamily: AppFonts.display,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 23,
+                                height: 1.15,
+                                color: colors.foreground,
+                              ),
+                            ),
+                            Text(
+                              'Run rate ${inn.runRate.toStringAsFixed(2)}',
+                              maxLines: 1,
+                              style: small,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (headline.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text.rich(
+                    TextSpan(
+                      text: headline,
+                      style: TextStyle(
+                        color: colors.accent,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      children: [
+                        if (rrr != null)
+                          TextSpan(
+                            text: compact
+                                ? '   RRR ${rrr.toStringAsFixed(2)}'
+                                : '   at ${rrr.toStringAsFixed(2)} an over',
+                            style: small.copyWith(fontWeight: FontWeight.w500),
+                          ),
+                      ],
+                    ),
+                    key: const Key('headline'),
+                  ),
+                ],
+                ?child,
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -176,7 +195,7 @@ class AtTheCrease extends StatelessWidget {
   /// phone.
   final bool compact;
 
-  static const _columns = [44.0, 40.0, 34.0, 34.0];
+  static const _columns = [38.0, 34.0, 30.0, 30.0];
 
   @override
   Widget build(BuildContext context) {
@@ -272,10 +291,10 @@ class AtTheCrease extends StatelessWidget {
     final bowlerId = inn.bowlerId ?? inn.currentOver?.bowlerIds.last;
     final card = bowlerId == null ? null : inn.bowler(bowlerId);
     final p = inn.partnerships.isEmpty ? null : inn.partnerships.last;
-    return Ruled(
+    return GlassRows(
       padding: compact
-          ? const EdgeInsets.fromLTRB(18, 4, 20, 0)
-          : const EdgeInsets.fromLTRB(18, 10, 20, 8),
+          ? const EdgeInsets.fromLTRB(14, 4, 16, 0)
+          : const EdgeInsets.fromLTRB(14, 12, 16, 8),
       children: [
         if (!compact)
           row(
@@ -308,7 +327,7 @@ class AtTheCrease extends StatelessWidget {
                     onPressed: onChangeBowler,
                     style: TextButton.styleFrom(
                       foregroundColor: colors.extras,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
                     ),
                     child: const Text('Change'),
                   ),
@@ -359,10 +378,9 @@ class OverStrip extends StatelessWidget {
           key: Key('ball-${d.eventIndex}'),
           record: d,
           rules: rules,
-          onBoard: true,
           onTap: onBallTap == null ? null : () => onBallTap!(d),
         ),
-      for (var i = 0; i < empty; i++) BallMark(rules: rules, onBoard: true),
+      for (var i = 0; i < empty; i++) BallMark(rules: rules),
     ];
     // Always one line, so a long over does not push the batters off a small
     // phone; it scrolls, showing the latest balls first.
@@ -385,7 +403,7 @@ class OverStrip extends StatelessWidget {
                   width: 74,
                   child: Text(
                     title,
-                    style: TextStyle(color: colors.boardMuted, fontSize: 14),
+                    style: TextStyle(color: colors.muted, fontSize: 14),
                   ),
                 ),
                 Expanded(child: strip),
@@ -396,23 +414,15 @@ class OverStrip extends StatelessWidget {
 }
 
 /// One ball as a scorer writes it in the book: a dot, a number, or letters
-/// for extras. Boundaries, wickets and extras are filled in their colour.
+/// for extras, each in a small bubble. Boundaries, wickets and extras are
+/// filled in their colour.
 /// Without a record, an empty space still to be bowled.
 class BallMark extends StatelessWidget {
-  const BallMark({
-    super.key,
-    this.record,
-    required this.rules,
-    this.onTap,
-    this.onBoard = false,
-  });
+  const BallMark({super.key, this.record, required this.rules, this.onTap});
 
   final DeliveryRecord? record;
   final MatchRules rules;
   final VoidCallback? onTap;
-
-  /// Colours for the dark board instead of the page.
-  final bool onBoard;
 
   /// Room for a finger around each mark.
   static const touch = 44.0;
@@ -422,11 +432,6 @@ class BallMark extends StatelessWidget {
     final colors = context.colors;
     final d = record?.delivery;
     const size = 30.0;
-    final outline = Border.all(
-      color: onBoard ? colors.boardLine : colors.line,
-      width: colors.edge,
-    );
-    const shape = BorderRadius.all(Radius.circular(size / 2));
     if (d == null) {
       return ExcludeSemantics(
         child: SizedBox.square(
@@ -435,7 +440,10 @@ class BallMark extends StatelessWidget {
             child: Container(
               width: size,
               height: size,
-              decoration: BoxDecoration(borderRadius: shape, border: outline),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: colors.line, width: 1.5),
+              ),
             ),
           ),
         ),
@@ -444,41 +452,45 @@ class BallMark extends StatelessWidget {
     final boundary = d.boundary != 0 && d.runsTo == RunsTo.batter;
     final extra = d.kind != DeliveryKind.legal || d.runsTo != RunsTo.batter;
     final Color? fill = d.dismissal != null
-        ? (onBoard ? colors.boardWicket : colors.wicket)
+        ? colors.wicket
         : boundary && d.kind == DeliveryKind.legal
-        ? (onBoard ? colors.boardRuns : colors.runs)
+        ? colors.runs
         : extra
-        ? (onBoard ? colors.boardExtras : colors.extras)
+        ? colors.extras
         : null;
-    final ink = fill == null
-        ? (onBoard ? colors.onBoard : colors.foreground)
-        : onBoard
-        ? colors.plate
-        : colors.onSemantic;
+    final ink = fill == null ? colors.foreground : colors.onSemantic;
     final label = ballLabel(d, rules);
-    final mark = Container(
-      constraints: const BoxConstraints(minWidth: size),
-      height: size,
-      padding: const EdgeInsets.symmetric(horizontal: 7),
-      decoration: BoxDecoration(
-        color: fill,
-        borderRadius: shape,
-        border: fill == null ? outline : null,
+    final mark = CustomPaint(
+      painter: BubblePainter(
+        color: fill ?? colors.key,
+        colors: colors,
+        tinted: fill != null,
+        shadow: false,
       ),
-      // widthFactor keeps the mark as narrow as its label.
-      child: Center(
-        widthFactor: 1,
-        child: Text(
-          label,
-          maxLines: 1,
-          textScaler: MediaQuery.textScalerOf(
-            context,
-          ).clamp(maxScaleFactor: 1.2),
-          style: TextStyle(
-            color: ink,
-            fontWeight: FontWeight.w700,
-            fontSize: 14,
-            height: 1,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: size,
+          minHeight: size,
+          maxHeight: size,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 7),
+          // widthFactor keeps the mark as narrow as its label.
+          child: Center(
+            widthFactor: 1,
+            child: Text(
+              label,
+              maxLines: 1,
+              textScaler: MediaQuery.textScalerOf(
+                context,
+              ).clamp(maxScaleFactor: 1.2),
+              style: TextStyle(
+                color: ink,
+                fontWeight: FontWeight.w700,
+                fontSize: 14,
+                height: 1,
+              ),
+            ),
           ),
         ),
       ),

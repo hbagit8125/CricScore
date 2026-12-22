@@ -9,6 +9,7 @@ import '../../app/router.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/ui/ui.dart';
 import '../../data/providers.dart';
 import 'correct_ball.dart';
 import 'scoring_logic.dart';
@@ -84,7 +85,7 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
 
     return switch (async) {
       AsyncData(:final value) => _scaffold(value),
-      AsyncError() => Scaffold(
+      AsyncError() => WaterScaffold(
         appBar: AppBar(),
         body: const Center(
           child: Padding(
@@ -96,7 +97,7 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
           ),
         ),
       ),
-      _ => const Scaffold(body: SizedBox.shrink()),
+      _ => const WaterScaffold(body: SizedBox.shrink()),
     };
   }
 
@@ -143,7 +144,7 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
                   key: ValueKey(b.id),
                   text: b.text,
                   fill: b.fill,
-                  ink: colors.plate,
+                  ink: colors.onSemantic,
                 ),
               ),
             ),
@@ -179,47 +180,41 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
             ),
           ),
         if (inn.batters.isNotEmpty) ...[
-          if (!compact) const SizedBox(height: 14),
+          SizedBox(height: compact ? 6 : 12),
           AtTheCrease(
             compact: compact && !sideBySide,
             innings: inn,
             nameOf: nameOf,
             onChangeBowler: canChangeBowler ? () => _changeBowler(match) : null,
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: compact ? 6 : 12),
         ],
       ],
     );
-    final tray = DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surface,
-        border: Border(
-          top: BorderSide(color: colors.line, width: colors.edge),
-        ),
-      ),
-      child: SafeArea(
-        top: false,
-        left: false,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(20, compact ? 8 : 12, 20, 12),
-          child: _bottom(match, compact: compact),
-        ),
+    final tray = SafeArea(
+      top: false,
+      left: false,
+      child: GlassPanel(
+        margin: EdgeInsets.fromLTRB(sideBySide ? 0 : 8, 0, 8, 8),
+        padding: EdgeInsets.fromLTRB(12, compact ? 8 : 12, 12, 12),
+        radius: AppRadius.sheet,
+        child: _bottom(match, compact: compact),
       ),
     );
 
-    return Scaffold(
+    return WaterScaffold(
       appBar: AppBar(
         toolbarHeight: compact ? 48 : null,
         title: Text(
           '${setup.teamA.name} v ${setup.teamB.name}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 20),
+          style: const TextStyle(fontSize: 18),
         ),
         actions: [
           TextButton(
             key: const Key('scorecard'),
-            style: TextButton.styleFrom(foregroundColor: colors.onBoard),
+            style: TextButton.styleFrom(foregroundColor: colors.foreground),
             onPressed: () => context.push(Routes.scorecard(widget.matchId)),
             child: const Text('Scorecard'),
           ),
@@ -231,12 +226,7 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(child: SingleChildScrollView(child: details)),
-                Expanded(
-                  child: ColoredBox(
-                    color: colors.surface,
-                    child: SingleChildScrollView(child: tray),
-                  ),
-                ),
+                Expanded(child: SingleChildScrollView(child: tray)),
               ],
             )
           : Column(
@@ -404,7 +394,7 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
     setState(() => _armed = ArmedExtra.none);
     if (await _apply(delivery)) {
       if (delivery.boundary != 0 && delivery.runsTo == RunsTo.batter) {
-        _celebrate(delivery.boundary == 6 ? 'Six' : 'Four', _colors.boardRuns);
+        _celebrate(delivery.boundary == 6 ? 'Six' : 'Four', _colors.runs);
       }
       if (delivery.boundary != 0) {
         await HapticFeedback.mediumImpact();
@@ -430,7 +420,7 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
     if (delivery == null || !mounted) return;
     setState(() => _armed = ArmedExtra.none);
     if (await _apply(delivery)) {
-      _celebrate('Out', _colors.boardWicket);
+      _celebrate('Out', _colors.wicket);
       await HapticFeedback.heavyImpact();
     }
   }
@@ -1285,10 +1275,11 @@ class _Notice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return ColoredBox(
-      color: colors.key,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 8, 0),
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: GlassPanel(
+        radius: const Radius.circular(24),
+        padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48),
           child: Row(
@@ -1345,7 +1336,7 @@ class _Burst extends StatelessWidget {
       final enter = Curves.easeOutBack.transform((t / 0.25).clamp(0, 1));
       final fade = t < 0.75 ? 1.0 : 1 - (t - 0.75) / 0.25;
       return Align(
-        alignment: const Alignment(0.88, -0.2),
+        alignment: const Alignment(0.8, -0.2),
         child: Opacity(
           opacity: fade.clamp(0, 1),
           child: Transform.scale(scale: 0.6 + 0.4 * enter, child: child),
@@ -1353,18 +1344,15 @@ class _Burst extends StatelessWidget {
       );
     },
     child: DecoratedBox(
-      decoration: BoxDecoration(
-        color: fill,
-        borderRadius: const BorderRadius.all(AppRadius.plate),
-      ),
+      decoration: ShapeDecoration(color: fill, shape: const StadiumBorder()),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 6),
         child: Text(
           text,
           style: TextStyle(
             fontFamily: AppFonts.display,
-            fontSize: 46,
-            fontWeight: FontWeight.w800,
+            fontSize: 38,
+            fontWeight: FontWeight.w600,
             height: 1.1,
             color: ink,
           ),

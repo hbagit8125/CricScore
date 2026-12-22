@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import 'glass.dart';
 
-/// A score on painted number plates, as hung on a ground's scoreboard:
-/// runs in yellow, wickets in white. A plate turns over when its number
-/// changes; the others stay still.
+/// A score on glass tiles: runs in blue, wickets in ink. A tile turns over
+/// when its number changes; the others stay still.
 class ScorePlates extends StatelessWidget {
   const ScorePlates({
     super.key,
@@ -50,17 +50,20 @@ class ScorePlates extends StatelessWidget {
           children: [
             ...plates(runs, colors.accent, 'runs'),
             Padding(
-              padding: EdgeInsets.symmetric(horizontal: height * 0.12),
+              padding: EdgeInsets.symmetric(horizontal: height * 0.13),
               child: Transform.rotate(
                 angle: 0.28,
                 child: Container(
-                  width: height * 0.055,
-                  height: height * 0.62,
-                  color: colors.boardMuted,
+                  width: height * 0.06,
+                  height: height * 0.56,
+                  decoration: ShapeDecoration(
+                    color: colors.muted,
+                    shape: const StadiumBorder(),
+                  ),
                 ),
               ),
             ),
-            ...plates(wickets, colors.onBoard, 'wickets'),
+            ...plates(wickets, colors.foreground, 'wickets'),
           ],
         ),
       ),
@@ -127,9 +130,9 @@ class _PlateState extends State<_Plate> with SingleTickerProviderStateMixin {
   Widget _face(BuildContext context, String digit) {
     final h = widget.height;
     return CustomPaint(
-      painter: _PlatePainter(context.colors.plate, context.colors.board),
+      painter: _TilePainter(context.colors),
       child: SizedBox(
-        width: h * 0.66,
+        width: h * 0.7,
         height: h,
         child: Center(
           child: Text(
@@ -138,8 +141,8 @@ class _PlateState extends State<_Plate> with SingleTickerProviderStateMixin {
             textScaler: TextScaler.noScaling,
             style: TextStyle(
               fontFamily: AppFonts.display,
-              fontWeight: FontWeight.w800,
-              fontSize: h * 0.9,
+              fontWeight: FontWeight.w600,
+              fontSize: h * 0.82,
               height: 1,
               color: widget.ink,
             ),
@@ -150,56 +153,69 @@ class _PlateState extends State<_Plate> with SingleTickerProviderStateMixin {
   }
 }
 
-/// A plate with the two holes it hangs by.
-class _PlatePainter extends CustomPainter {
-  _PlatePainter(this.fill, this.hole);
+/// A rounded glass tile with light along its top.
+class _TilePainter extends CustomPainter {
+  _TilePainter(this.colors);
 
-  final Color fill;
-  final Color hole;
+  final AppColors colors;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Offset.zero & size, AppRadius.plate),
-      Paint()..color = fill,
+    final box = Offset.zero & size;
+    final shape = RRect.fromRectAndRadius(
+      box,
+      Radius.circular(size.height * 0.24),
     );
-    final r = size.height * 0.025;
-    for (final x in [size.width * 0.16, size.width * 0.84]) {
-      canvas.drawCircle(
-        Offset(x, size.height * 0.08),
-        r,
-        Paint()..color = hole,
-      );
-    }
+    canvas.drawRRect(
+      shape,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: colors.glossy
+              ? [
+                  Color.lerp(colors.surface, colors.shine, 0.12)!,
+                  colors.surface,
+                  colors.key,
+                ]
+              : [colors.surface, colors.surface],
+        ).createShader(box),
+    );
+    canvas.drawRRect(
+      shape.deflate(0.75),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = colors.line,
+    );
   }
 
   @override
-  bool shouldRepaint(_PlatePainter old) => old.fill != fill || old.hole != hole;
+  bool shouldRepaint(_TilePainter old) => old.colors != colors;
 }
 
-/// The name of the app beside its mark: two hung plates showing a four and
-/// a six.
+/// The name of the app beside its mark: a four and a six as bubbles.
 class Wordmark extends StatelessWidget {
-  const Wordmark({super.key, this.size = 34, this.color});
+  const Wordmark({super.key, this.size = 32});
 
   final double size;
-  final Color? color;
 
   @override
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      AppMark(size: size),
+      AppMark(size: size * 1.15),
       SizedBox(width: size * 0.3),
       Flexible(
-        child: Text(
-          'CricScore',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-            fontSize: size,
-            height: 1,
-            color: color ?? context.colors.onBoard,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            'CricScore',
+            maxLines: 1,
+            style: Theme.of(
+              context,
+            ).textTheme.headlineMedium?.copyWith(fontSize: size, height: 1.1),
           ),
         ),
       ),
@@ -215,14 +231,48 @@ class AppMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    Widget bubble(String digit, Color color, double size) => CustomPaint(
+      painter: BubblePainter(
+        color: color,
+        colors: colors,
+        tinted: true,
+        shadow: false,
+      ),
+      child: SizedBox.square(
+        dimension: size,
+        child: Center(
+          child: Text(
+            digit,
+            textScaler: TextScaler.noScaling,
+            style: TextStyle(
+              fontFamily: AppFonts.display,
+              fontWeight: FontWeight.w600,
+              fontSize: size * 0.62,
+              height: 1,
+              color: colors.onAccent,
+            ),
+          ),
+        ),
+      ),
+    );
     return ExcludeSemantics(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _Plate(digit: '4', ink: colors.accent, height: size),
-          SizedBox(width: size * 0.06),
-          _Plate(digit: '6', ink: colors.onBoard, height: size),
-        ],
+      child: SizedBox(
+        width: size * 1.36,
+        height: size,
+        child: Stack(
+          children: [
+            Positioned(
+              right: 0,
+              top: 0,
+              child: bubble('6', colors.runs, size * 0.66),
+            ),
+            Positioned(
+              left: 0,
+              bottom: 0,
+              child: bubble('4', colors.accent, size * 0.82),
+            ),
+          ],
+        ),
       ),
     );
   }

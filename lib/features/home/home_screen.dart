@@ -8,6 +8,7 @@ import '../../app/router.dart';
 import '../../auth/auth_providers.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/ui/scoreboard.dart';
 import '../../core/ui/ui.dart';
 import '../../data/local/app_database.dart';
@@ -21,7 +22,6 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.colors;
     final matches = ref.watch(matchListProvider);
     final list = matches.value ?? const <MatchSummary>[];
     // Matches being played first, then the rest, each most recent first.
@@ -36,98 +36,70 @@ class HomeScreen extends ConsumerWidget {
     void newMatch() => context.push(Routes.newMatch);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: Scaffold(
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: ListView(
-                padding: EdgeInsets.zero,
-                children: [
-                  ColoredBox(
-                    color: colors.board,
-                    child: SafeArea(
-                      bottom: false,
-                      child: ContentWidth(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const Padding(
-                              padding: EdgeInsets.fromLTRB(20, 14, 8, 14),
-                              child: Row(
-                                children: [
-                                  Expanded(child: Wordmark()),
-                                  _SyncIndicator(),
-                                  _AccountMenu(),
-                                ],
-                              ),
-                            ),
-                            if (live.isNotEmpty) _LiveBoard(match: live.first),
-                          ],
-                        ),
+      value: AppTheme.statusBar(Theme.of(context).brightness),
+      child: WaterScaffold(
+        dock: GlassDock(
+          // One solid button on the screen: the likely next step.
+          child: live.isEmpty
+              ? FilledButton(
+                  onPressed: newMatch,
+                  child: const Text('New match'),
+                )
+              : OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(56),
+                  ),
+                  onPressed: newMatch,
+                  child: const Text('New match'),
+                ),
+        ),
+        // Below the scaffold, so the list knows how tall the dock is.
+        body: Builder(
+          builder: (context) => ListView(
+            padding: EdgeInsets.only(
+              top: MediaQuery.paddingOf(context).top,
+              bottom: MediaQuery.paddingOf(context).bottom,
+            ),
+            children: [
+              ContentWidth(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(16, 12, 6, 12),
+                      child: Row(
+                        children: [
+                          Expanded(child: Wordmark()),
+                          _SyncIndicator(),
+                          _AccountMenu(),
+                        ],
                       ),
                     ),
-                  ),
-                  ContentWidth(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (matches.hasError && !matches.hasValue)
-                          const Padding(
-                            padding: EdgeInsets.all(20),
-                            child: Text(
-                              'Saved matches could not be loaded. Close the '
-                              'app and open it again.',
-                            ),
-                          )
-                        else if (matches.hasValue && list.isEmpty)
-                          const _EmptyState(),
-                        if (live.length > 1) ...[
-                          const SectionTitle('Also in progress'),
-                          _MatchRows(matches: live.sublist(1)),
-                        ],
-                        if (done.isNotEmpty) ...[
-                          const SectionTitle('Finished matches'),
-                          _MatchRows(matches: done),
-                        ],
-                        const _Version(),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: colors.surface,
-                border: Border(
-                  top: BorderSide(color: colors.line, width: colors.edge),
+                    if (live.isNotEmpty) _LiveBoard(match: live.first),
+                    if (matches.hasError && !matches.hasValue)
+                      const Padding(
+                        padding: EdgeInsets.all(16),
+                        child: Text(
+                          'Saved matches could not be loaded. Close the '
+                          'app and open it again.',
+                        ),
+                      )
+                    else if (matches.hasValue && list.isEmpty)
+                      const _EmptyState(),
+                    if (live.length > 1) ...[
+                      const SectionTitle('Also in progress'),
+                      _MatchRows(matches: live.sublist(1)),
+                    ],
+                    if (done.isNotEmpty) ...[
+                      const SectionTitle('Finished matches'),
+                      _MatchRows(matches: done),
+                    ],
+                    const _Version(),
+                  ],
                 ),
               ),
-              child: SafeArea(
-                top: false,
-                child: ContentWidth(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-                    // One yellow button on the screen: the likely next step.
-                    child: live.isEmpty
-                        ? FilledButton(
-                            onPressed: newMatch,
-                            child: const Text('New match'),
-                          )
-                        : OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size.fromHeight(54),
-                            ),
-                            onPressed: newMatch,
-                            child: const Text('New match'),
-                          ),
-                  ),
-                ),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -140,8 +112,9 @@ class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 32, 20, 32),
+    return GlassPanel(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -172,78 +145,86 @@ class _LiveBoard extends ConsumerWidget {
     final live = ref.watch(liveMatchProvider(match.id)).value;
     final inn = live?.state.currentInnings;
     final playing = inn != null && inn.batters.isNotEmpty;
-    final detail = TextStyle(color: colors.boardMuted, fontSize: 15);
-    return Material(
-      color: colors.board,
+    final detail = TextStyle(color: colors.muted, fontSize: 15);
+    return GlassPanel(
       child: InkWell(
         key: Key('match-${match.id}'),
         onTap: open,
         onLongPress: () => _confirmDelete(context, ref, match),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 6, 8, 22),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
+        child: Stack(
+          children: [
+            if (playing)
+              Positioned.fill(child: WaterLevel(level: inningsProgress(inn))),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 4, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Tag('Live', fill: colors.accent, ink: colors.onAccent),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      match.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: colors.onBoard,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  _MatchMenu(match: match, color: colors.boardMuted),
-                ],
-              ),
-              Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (playing) ...[
-                      const SizedBox(height: 4),
-                      ScorePlates(
-                        runs: inn.runs,
-                        wickets: inn.wickets,
-                        height: 88,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        '${live!.setup.team(inn.battingTeamId).name}, '
-                        '${oversLabel(inn)}, ${match.format}',
-                        style: detail,
-                      ),
-                      if (chaseLine(inn) ?? leadLine(live.state)
-                          case final line?)
-                        Text(
-                          line,
+                  Row(
+                    children: [
+                      Tag('Live', fill: colors.accent, ink: colors.onAccent),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          match.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: colors.accent,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
+                            color: colors.foreground,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                    ] else
-                      Text('${match.summary}, ${match.format}', style: detail),
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      key: const Key('continueScoring'),
-                      onPressed: open,
-                      child: const Text('Continue scoring'),
+                      ),
+                      _MatchMenu(match: match, color: colors.muted),
+                    ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (playing) ...[
+                          const SizedBox(height: 4),
+                          ScorePlates(
+                            runs: inn.runs,
+                            wickets: inn.wickets,
+                            height: 84,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            '${live!.setup.team(inn.battingTeamId).name}, '
+                            '${oversLabel(inn)}, ${match.format}',
+                            style: detail,
+                          ),
+                          if (chaseLine(inn) ?? leadLine(live.state)
+                              case final line?)
+                            Text(
+                              line,
+                              style: TextStyle(
+                                color: colors.accent,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                        ] else
+                          Text(
+                            '${match.summary}, ${match.format}',
+                            style: detail,
+                          ),
+                        const SizedBox(height: 16),
+                        FilledButton(
+                          key: const Key('continueScoring'),
+                          onPressed: open,
+                          child: const Text('Continue scoring'),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -258,10 +239,10 @@ class _MatchRows extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.colors;
-    return Ruled(
+    return GlassRows(
       children: [
         for (final (i, m) in matches.indexed) ...[
-          if (i > 0) const Divider(indent: 20),
+          if (i > 0) const Divider(indent: 16),
           InkWell(
             key: Key('match-${m.id}'),
             onTap: () => context.push(
@@ -271,7 +252,7 @@ class _MatchRows extends ConsumerWidget {
             ),
             onLongPress: () => _confirmDelete(context, ref, m),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 8, 12),
+              padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
               child: Row(
                 children: [
                   Expanded(
@@ -407,7 +388,7 @@ class _SyncIndicator extends ConsumerWidget {
         child: Icon(
           Icons.cloud_upload_outlined,
           semanticLabel: 'Saving to the cloud',
-          color: colors.boardMuted,
+          color: colors.muted,
         ),
       ),
       SyncStatus.offline => Tooltip(
@@ -432,7 +413,10 @@ class _AccountMenu extends ConsumerWidget {
     final user = ref.watch(authStateProvider).value;
     return PopupMenuButton<void>(
       tooltip: 'Account',
-      icon: Icon(Icons.account_circle_outlined, color: context.colors.onBoard),
+      icon: Icon(
+        Icons.account_circle_outlined,
+        color: context.colors.foreground,
+      ),
       itemBuilder: (context) => [
         PopupMenuItem<void>(enabled: false, child: Text(user?.label ?? '')),
         PopupMenuItem<void>(
@@ -459,7 +443,7 @@ class _DisplaySheet extends ConsumerWidget {
     final controller = ref.read(preferencesProvider.notifier);
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -513,7 +497,7 @@ class _Version extends ConsumerWidget {
     final info = ref.watch(_packageInfoProvider).value;
     if (info == null) return const SizedBox(height: 24);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
       child: Text(
         'Version ${info.version} (build ${info.buildNumber})',
         key: const Key('version'),

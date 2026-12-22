@@ -2,16 +2,17 @@ import 'package:flutter/material.dart';
 
 /// Colour tokens for every theme.
 ///
-/// Everything neutral is a tint of one navy, taken from the painted boards
-/// of a hand-worked scoreboard. Yellow is the paint on those boards and the
-/// colour of the main action. Runs, wickets and extras keep their own
-/// colours in every theme and always come with a word or a symbol.
+/// The app is glass over water: everything neutral is a tint of one blue.
+/// Runs, wickets and extras keep their own colours in every theme and always
+/// come with a word or a symbol.
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
     required this.background,
+    required this.shallows,
     required this.surface,
     required this.key,
+    required this.water,
     required this.foreground,
     required this.muted,
     required this.line,
@@ -23,102 +24,106 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.onAccent,
     required this.selected,
     required this.onSelected,
-    required this.board,
-    required this.plate,
-    required this.onBoard,
-    required this.boardMuted,
-    required this.boardLine,
-    required this.boardRuns,
-    required this.boardWicket,
-    required this.boardExtras,
-    this.edge = 1,
+    required this.glassTop,
+    required this.glassBottom,
+    required this.rim,
+    required this.shine,
+    required this.shadow,
+    this.glossy = true,
+    this.sunlight = 1,
+    this.edge = 1.5,
   });
 
   static const light = AppColors(
-    background: Color(0xFFEDF0F7),
-    surface: Color(0xFFFFFFFF),
-    key: Color(0xFFE1E6F1),
-    foreground: Color(0xFF14203B),
-    muted: Color(0xFF4C5975),
-    line: Color(0xFFCBD3E4),
-    runs: Color(0xFF17744A),
-    wicket: Color(0xFFBC2433),
-    extras: Color(0xFF2A57BF),
+    background: Color(0xFFC4E4F8),
+    shallows: Color(0xFFEDF8FF),
+    surface: Color(0xFFF6FBFF),
+    key: Color(0xFFDCEFFB),
+    water: Color(0xFFC9E7F9),
+    foreground: Color(0xFF0B2F4A),
+    muted: Color(0xFF3A5A72),
+    line: Color(0xFF9CC6E0),
+    runs: Color(0xFF0B6E55),
+    wicket: Color(0xFFB8233F),
+    extras: Color(0xFF125AA8),
     onSemantic: Color(0xFFFFFFFF),
-    accent: Color(0xFFFFC83D),
-    onAccent: Color(0xFF14203B),
-    selected: Color(0xFF15224A),
+    accent: Color(0xFF0B63AE),
+    onAccent: Color(0xFFFFFFFF),
+    selected: Color(0xFF0B63AE),
     onSelected: Color(0xFFFFFFFF),
-    board: Color(0xFF15224A),
-    plate: Color(0xFF0A122C),
-    onBoard: Color(0xFFF4F6FC),
-    boardMuted: Color(0xFFAEBBDD),
-    boardLine: Color(0xFF31416F),
-    boardRuns: Color(0xFF4CC587),
-    boardWicket: Color(0xFFFF7A7F),
-    boardExtras: Color(0xFF8DB1FF),
+    glassTop: Color(0xE6FFFFFF),
+    glassBottom: Color(0x8CFFFFFF),
+    rim: Color(0xF2FFFFFF),
+    shine: Color(0xFFFFFFFF),
+    shadow: Color(0x2E1B6A9E),
   );
 
+  /// The same water at night.
   static const dark = AppColors(
-    background: Color(0xFF0C1326),
-    surface: Color(0xFF151F39),
-    key: Color(0xFF212D4D),
-    foreground: Color(0xFFEEF2FB),
-    muted: Color(0xFFA6B2CF),
-    line: Color(0xFF2B3859),
-    runs: Color(0xFF4CC587),
-    wicket: Color(0xFFFF7A7F),
-    extras: Color(0xFF8DB1FF),
-    onSemantic: Color(0xFF0C1326),
-    accent: Color(0xFFFFC83D),
-    onAccent: Color(0xFF14203B),
-    selected: Color(0xFFEEF2FB),
-    onSelected: Color(0xFF14203B),
-    board: Color(0xFF1A2750),
-    plate: Color(0xFF090F22),
-    onBoard: Color(0xFFF4F6FC),
-    boardMuted: Color(0xFFAEBBDD),
-    boardLine: Color(0xFF35457A),
-    boardRuns: Color(0xFF4CC587),
-    boardWicket: Color(0xFFFF7A7F),
-    boardExtras: Color(0xFF8DB1FF),
+    background: Color(0xFF072338),
+    shallows: Color(0xFF0D3A59),
+    surface: Color(0xFF12405F),
+    key: Color(0xFF194665),
+    water: Color(0xFF14496D),
+    foreground: Color(0xFFEFF8FF),
+    muted: Color(0xFFB4D2E6),
+    line: Color(0xFF2F6384),
+    runs: Color(0xFF5ED9AC),
+    wicket: Color(0xFFFF9AA6),
+    extras: Color(0xFF9CCBFF),
+    onSemantic: Color(0xFF06253C),
+    accent: Color(0xFF7CCBFF),
+    onAccent: Color(0xFF06253C),
+    selected: Color(0xFF7CCBFF),
+    onSelected: Color(0xFF06253C),
+    glassTop: Color(0x38BFE4FF),
+    glassBottom: Color(0x14BFE4FF),
+    rim: Color(0x4DCDEBFF),
+    shine: Color(0xFFE3F5FF),
+    shadow: Color(0x66021421),
+    sunlight: 0.2,
   );
 
-  /// For bright sunshine: black on white, black edges, deeper colours.
+  /// For bright sunshine: black on white, black edges, nothing see-through.
   static const outdoor = AppColors(
     background: Color(0xFFFFFFFF),
+    shallows: Color(0xFFFFFFFF),
     surface: Color(0xFFFFFFFF),
-    key: Color(0xFFE6E9F0),
+    key: Color(0xFFE4EEF5),
+    water: Color(0xFFFFFFFF),
     foreground: Color(0xFF000000),
-    muted: Color(0xFF262C3A),
+    muted: Color(0xFF1F3242),
     line: Color(0xFF000000),
     runs: Color(0xFF005A30),
     wicket: Color(0xFFA30018),
     extras: Color(0xFF0B3A9E),
     onSemantic: Color(0xFFFFFFFF),
-    accent: Color(0xFFFFC400),
-    onAccent: Color(0xFF000000),
+    accent: Color(0xFF0B3A9E),
+    onAccent: Color(0xFFFFFFFF),
     selected: Color(0xFF000000),
     onSelected: Color(0xFFFFFFFF),
-    board: Color(0xFF000000),
-    plate: Color(0xFF000000),
-    onBoard: Color(0xFFFFFFFF),
-    boardMuted: Color(0xFFE3E8F4),
-    boardLine: Color(0xFF8C96AE),
-    boardRuns: Color(0xFF6BE3A4),
-    boardWicket: Color(0xFFFF9A9E),
-    boardExtras: Color(0xFFA9C4FF),
-    edge: 1.5,
+    glassTop: Color(0xFFFFFFFF),
+    glassBottom: Color(0xFFFFFFFF),
+    rim: Color(0xFF000000),
+    shine: Color(0xFFFFFFFF),
+    shadow: Color(0x00000000),
+    glossy: false,
   );
 
-  /// The page behind everything.
+  /// The deep end: the top of the page.
   final Color background;
 
-  /// Rows, sheets and the keypad tray.
+  /// The foot of the page.
+  final Color shallows;
+
+  /// Glass as it looks over the page; solid, for menus and fields.
   final Color surface;
 
-  /// Fill for keypad keys, chips and fields.
+  /// Bubbles, chips and chosen rows.
   final Color key;
+
+  /// The water rising inside the scoreboard.
+  final Color water;
   final Color foreground;
   final Color muted;
   final Color line;
@@ -129,27 +134,36 @@ class AppColors extends ThemeExtension<AppColors> {
   /// Text drawn on top of [runs], [wicket] or [extras].
   final Color onSemantic;
 
-  /// The main action on a screen.
+  /// The main action on a screen, and the number that matters most.
   final Color accent;
   final Color onAccent;
 
-  /// A chosen chip or segment.
+  /// A chosen chip, tab or segment.
   final Color selected;
   final Color onSelected;
 
-  /// The scoreboard: dark in every theme, like the real thing.
-  final Color board;
+  /// The sheen across a panel, from its top left to its bottom right.
+  final Color glassTop;
+  final Color glassBottom;
 
-  /// The number plates hung on the board.
-  final Color plate;
-  final Color onBoard;
-  final Color boardMuted;
-  final Color boardLine;
-  final Color boardRuns;
-  final Color boardWicket;
-  final Color boardExtras;
+  /// The bright edge of a panel.
+  final Color rim;
 
-  /// Width of borders; thicker outdoors.
+  /// Reflections on bubbles and glass.
+  final Color shine;
+
+  /// A tint of the water, never grey.
+  final Color shadow;
+
+  /// Whether glass and bubbles catch the light. Off outdoors, where
+  /// reflections only make things harder to read.
+  final bool glossy;
+
+  /// How strongly light falls on the water, from 0 to 1. Less at night, so
+  /// text stays easy to read.
+  final double sunlight;
+
+  /// Width of panel edges.
   final double edge;
 
   @override
@@ -162,8 +176,10 @@ class AppColors extends ThemeExtension<AppColors> {
         Color.lerp(of(this), of(other), t)!;
     return AppColors(
       background: c((x) => x.background),
+      shallows: c((x) => x.shallows),
       surface: c((x) => x.surface),
       key: c((x) => x.key),
+      water: c((x) => x.water),
       foreground: c((x) => x.foreground),
       muted: c((x) => x.muted),
       line: c((x) => x.line),
@@ -175,14 +191,13 @@ class AppColors extends ThemeExtension<AppColors> {
       onAccent: c((x) => x.onAccent),
       selected: c((x) => x.selected),
       onSelected: c((x) => x.onSelected),
-      board: c((x) => x.board),
-      plate: c((x) => x.plate),
-      onBoard: c((x) => x.onBoard),
-      boardMuted: c((x) => x.boardMuted),
-      boardLine: c((x) => x.boardLine),
-      boardRuns: c((x) => x.boardRuns),
-      boardWicket: c((x) => x.boardWicket),
-      boardExtras: c((x) => x.boardExtras),
+      glassTop: c((x) => x.glassTop),
+      glassBottom: c((x) => x.glassBottom),
+      rim: c((x) => x.rim),
+      shine: c((x) => x.shine),
+      shadow: c((x) => x.shadow),
+      glossy: t < 0.5 ? glossy : other.glossy,
+      sunlight: sunlight + (other.sunlight - sunlight) * t,
       edge: edge + (other.edge - edge) * t,
     );
   }

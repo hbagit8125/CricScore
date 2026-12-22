@@ -9,8 +9,8 @@ import 'scorecard_screen.dart';
 
 /// Series colours, checked for colour-blind separation and contrast against
 /// each theme's surface. The first innings is always blue.
-const _seriesLight = [Color(0xFF2A57BF), Color(0xFFB86E00)];
-const _seriesDark = [Color(0xFF6E9BFF), Color(0xFFE0A020)];
+const _seriesLight = [Color(0xFF0B63AE), Color(0xFFA85F00)];
+const _seriesDark = [Color(0xFF7CCBFF), Color(0xFFFFB84D)];
 
 /// Runs and wickets per over for one innings.
 final class ChartSeries {
@@ -122,7 +122,7 @@ class _ChartsViewState extends State<ChartsView> {
                     height: 12,
                     decoration: BoxDecoration(
                       color: palette[i],
-                      borderRadius: BorderRadius.circular(3),
+                      shape: BoxShape.circle,
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -446,7 +446,7 @@ class _ManhattanPainter extends _Plot {
       for (var o = 0; o < s.overs.length; o++) {
         final x = plot.left + slot * o + inset + i * (width + gap);
         final y = yOf(s.overs[o].runs);
-        final radius = Radius.circular(math.min(4, width / 2));
+        final radius = Radius.circular(math.min(8, width / 2));
         if (s.overs[o].runs > 0) {
           canvas.drawRRect(
             RRect.fromRectAndCorners(

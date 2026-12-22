@@ -25,7 +25,7 @@ class ScorecardScreen extends ConsumerWidget {
     final async = ref.watch(matchControllerProvider(matchId));
     final match = async.value;
     if (match == null) {
-      return Scaffold(
+      return WaterScaffold(
         appBar: AppBar(),
         body: async.hasError
             ? const Center(child: Text('This match could not be opened.'))
@@ -46,17 +46,17 @@ class ScorecardScreen extends ConsumerWidget {
         state.substitutions.isNotEmpty;
     return DefaultTabController(
       length: innings.length + 1 + (summary ? 1 : 0),
-      child: Scaffold(
+      child: WaterScaffold(
         appBar: AppBar(
           title: Text(
             '${setup.teamA.name} v ${setup.teamB.name}',
-            style: const TextStyle(fontSize: 20),
+            style: const TextStyle(fontSize: 18),
           ),
           actions: [
             TextButton(
               key: const Key('copyScorecard'),
               style: TextButton.styleFrom(
-                foregroundColor: context.colors.onBoard,
+                foregroundColor: context.colors.foreground,
               ),
               onPressed: () async {
                 await Clipboard.setData(
@@ -74,8 +74,8 @@ class ScorecardScreen extends ConsumerWidget {
             const SizedBox(width: 8),
           ],
           bottom: TabBar(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            labelPadding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            indicatorPadding: const EdgeInsets.symmetric(vertical: 4),
             isScrollable: true,
             tabAlignment: TabAlignment.start,
             tabs: [
@@ -88,14 +88,16 @@ class ScorecardScreen extends ConsumerWidget {
         body: Column(
           children: [
             if (result != null)
-              ColoredBox(
-                color: context.colors.accent,
+              GlassPanel(
+                margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                radius: const Radius.circular(22),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                   child: Text(
                     result.describe(setup),
+                    textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: context.colors.onAccent,
+                      color: context.colors.accent,
                       fontSize: 17,
                       fontWeight: FontWeight.w700,
                     ),
@@ -172,10 +174,10 @@ class _InningsCard extends StatelessWidget {
     final muted = TextStyle(color: colors.muted, fontSize: 14);
     return _Page(
       children: [
-        ColoredBox(
-          color: colors.board,
+        const SizedBox(height: 8),
+        GlassPanel(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -200,10 +202,10 @@ class _InningsCard extends StatelessWidget {
                           oversLabel(inn),
                           style: TextStyle(
                             fontFamily: AppFonts.display,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 24,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 22,
                             height: 1.15,
-                            color: colors.onBoard,
+                            color: colors.foreground,
                           ),
                         ),
                         Text(
@@ -212,10 +214,7 @@ class _InningsCard extends StatelessWidget {
                               : inn.target != null
                               ? 'Target ${inn.target}'
                               : 'Run rate ${inn.runRate.toStringAsFixed(2)}',
-                          style: TextStyle(
-                            color: colors.boardMuted,
-                            fontSize: 14,
-                          ),
+                          style: TextStyle(color: colors.muted, fontSize: 14),
                         ),
                       ],
                     ),
@@ -226,7 +225,7 @@ class _InningsCard extends StatelessWidget {
           ),
         ),
         const SectionTitle('Batting'),
-        Ruled(
+        GlassRows(
           padding: _rowPadding,
           children: [
             _Table(
@@ -255,9 +254,13 @@ class _InningsCard extends StatelessWidget {
             _Line(
               'Extras',
               '${e.total}',
-              detail:
-                  'wd ${e.wides}, nb ${e.noBalls}, b ${e.byes}, '
-                  'lb ${e.legByes}${e.penalty > 0 ? ', pen ${e.penalty}' : ''}',
+              detail: [
+                if (e.wides > 0) 'wd ${e.wides}',
+                if (e.noBalls > 0) 'nb ${e.noBalls}',
+                if (e.byes > 0) 'b ${e.byes}',
+                if (e.legByes > 0) 'lb ${e.legByes}',
+                if (e.penalty > 0) 'pen ${e.penalty}',
+              ].join(', '),
             ),
             _Line(
               'Total',
@@ -277,7 +280,7 @@ class _InningsCard extends StatelessWidget {
         ),
         if (inn.bowlers.isNotEmpty) ...[
           const SectionTitle('Bowling'),
-          Ruled(
+          GlassRows(
             padding: _rowPadding,
             children: [
               _Table(
@@ -307,7 +310,7 @@ class _InningsCard extends StatelessWidget {
         ],
         if (inn.fallOfWickets.isNotEmpty) ...[
           const SectionTitle('Fall of wickets'),
-          Ruled(
+          GlassRows(
             padding: _rowPadding,
             children: [
               for (final f in inn.fallOfWickets)
@@ -321,7 +324,7 @@ class _InningsCard extends StatelessWidget {
         ],
         if (inn.partnerships.isNotEmpty) ...[
           const SectionTitle('Partnerships'),
-          Ruled(
+          GlassRows(
             padding: _rowPadding,
             children: [
               for (final p in inn.partnerships)
@@ -335,13 +338,13 @@ class _InningsCard extends StatelessWidget {
         if (inn.overs.isNotEmpty) ...[
           const SectionTitle(
             'Overs',
-            padding: EdgeInsets.fromLTRB(20, 26, 20, 0),
+            padding: EdgeInsets.fromLTRB(16, 26, 16, 0),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 2, 20, 8),
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
             child: Text('Tap a ball to correct it.', style: muted),
           ),
-          Ruled(
+          GlassRows(
             padding: _rowPadding,
             children: [
               for (final over in inn.overs.reversed)
@@ -396,7 +399,7 @@ class _InningsCard extends StatelessWidget {
   }
 }
 
-const _rowPadding = EdgeInsets.symmetric(horizontal: 20, vertical: 10);
+const _rowPadding = EdgeInsets.symmetric(horizontal: 16, vertical: 10);
 
 /// One tab: a scrolling page with room at the end for the home bar.
 class _Page extends StatelessWidget {
@@ -431,7 +434,7 @@ class _Summary extends StatelessWidget {
     String overs(int balls) =>
         bpo == 5 ? '$balls balls' : '${formatOvers(balls, bpo)} ov';
     Widget panel(List<Widget> children) =>
-        Ruled(padding: _rowPadding, children: children);
+        GlassRows(padding: _rowPadding, children: children);
     return _Page(
       children: [
         const SizedBox(height: 16),
@@ -583,7 +586,7 @@ class _Table extends StatelessWidget {
   final List<String> header;
   final List<_Row> rows;
 
-  static const _widths = [38.0, 36.0, 32.0, 32.0, 44.0];
+  static const _widths = [36.0, 34.0, 30.0, 30.0, 42.0];
 
   @override
   Widget build(BuildContext context) {

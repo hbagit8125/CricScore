@@ -10,7 +10,7 @@ The app is being rebuilt in phases (see `docs/` for the plan). The rebuild lives
 lib/                      Flutter app
   app/                    App root and routes (go_router)
   core/theme/             Colour tokens, fonts, light, dark and outdoor themes
-  core/ui/                The scoreboard and other shared pieces
+  core/ui/                Glass panels, bubbles, the scoreboard and other shared pieces
   auth/                   Sign-in (Google, email) behind a small interface
   data/                   On-device storage: drift (SQLite) database, match and team repositories
   sync/                   Cloud sync with Firestore
@@ -18,7 +18,7 @@ firestore.rules           Who can read and change what in the cloud
 firebase/rules-tests/     Tests for those rules, run in the Firestore emulator
   features/<feature>/     One folder per screen area
 packages/cricket_engine/  Pure Dart scoring engine (no Flutter), tested on its own
-assets/fonts/             Hanken Grotesk and Big Shoulders (SIL Open Font License)
+assets/fonts/             Hanken Grotesk and Fredoka (SIL Open Font License)
 android/ ios/ web/        Platform projects
 .github/workflows/ci.yml  Format, analyze, test, then Android, iOS and web builds
 ```

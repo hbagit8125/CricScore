@@ -306,24 +306,50 @@ class _NewMatchScreenState extends ConsumerState<NewMatchScreen> {
     final teams = saved.value ?? const <_Saved>[];
 
     if (a == null || b == null) {
-      return Scaffold(appBar: AppBar(title: const Text('New match')));
+      return WaterScaffold(
+        appBar: AppBar(title: const Text('New match')),
+        body: const SizedBox.shrink(),
+      );
     }
-    const inset = EdgeInsets.symmetric(horizontal: 20);
-    return Scaffold(
+    const inset = EdgeInsets.symmetric(horizontal: 16);
+    return WaterScaffold(
       appBar: AppBar(title: const Text('New match')),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
+      dock: GlassDock(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+                child: Text(
+                  _error!,
+                  style: TextStyle(
+                    color: colors.wicket,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            FilledButton(
+              key: const Key('startMatch'),
+              onPressed: _starting ? null : _start,
+              child: const Text('Start match'),
+            ),
+          ],
+        ),
+      ),
+      body: Builder(
+        // Below the scaffold, so the form knows how tall the dock is.
+        builder: (context) =>
             // A short form, built in full so every field is reachable.
-            child: SingleChildScrollView(
+            SingleChildScrollView(
               child: ContentWidth(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const SectionTitle(
                       'Format',
-                      padding: EdgeInsets.fromLTRB(20, 20, 20, 8),
+                      padding: EdgeInsets.fromLTRB(16, 20, 16, 8),
                     ),
                     Padding(
                       padding: inset,
@@ -345,7 +371,7 @@ class _NewMatchScreenState extends ConsumerState<NewMatchScreen> {
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                       child: Text(
                         _summary(_rules),
                         style: TextStyle(color: colors.muted, fontSize: 14),
@@ -353,10 +379,10 @@ class _NewMatchScreenState extends ConsumerState<NewMatchScreen> {
                     ),
                     if (_preset == null) ...[
                       const SizedBox(height: 14),
-                      Ruled(children: _customRules()),
+                      GlassRows(children: _customRules()),
                     ],
                     const SectionTitle('Teams'),
-                    Ruled(
+                    GlassRows(
                       children: [
                         _TeamEditor(
                           key: Key('teamA-${a.id}'),
@@ -367,7 +393,7 @@ class _NewMatchScreenState extends ConsumerState<NewMatchScreen> {
                               : null,
                           onChanged: () => setState(() {}),
                         ),
-                        const Divider(indent: 20),
+                        const Divider(indent: 16),
                         _TeamEditor(
                           key: Key('teamB-${b.id}'),
                           draft: b,
@@ -411,50 +437,12 @@ class _NewMatchScreenState extends ConsumerState<NewMatchScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 28),
+                    // Clear of the dock.
+                    SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom),
                   ],
                 ),
               ),
             ),
-          ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: colors.surface,
-              border: Border(
-                top: BorderSide(color: colors.line, width: colors.edge),
-              ),
-            ),
-            child: SafeArea(
-              top: false,
-              child: ContentWidth(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (_error != null)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Text(
-                            _error!,
-                            style: TextStyle(
-                              color: colors.wicket,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      FilledButton(
-                        key: const Key('startMatch'),
-                        onPressed: _starting ? null : _start,
-                        child: const Text('Start match'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -463,7 +451,7 @@ class _NewMatchScreenState extends ConsumerState<NewMatchScreen> {
     final usual = _customPlayers < 6 ? 0 : (_customOvers / 5).ceil();
     return [
       Padding(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
         child: _Segments(
           key: const Key('customInnings'),
           labels: const ['One innings', 'Two innings'],
@@ -500,7 +488,7 @@ class _NewMatchScreenState extends ConsumerState<NewMatchScreen> {
       ExpansionTile(
         key: const Key('houseRules'),
         shape: const Border(),
-        tilePadding: const EdgeInsets.symmetric(horizontal: 20),
+        tilePadding: const EdgeInsets.symmetric(horizontal: 16),
         childrenPadding: const EdgeInsets.only(bottom: 8),
         title: const Text('House rules'),
         subtitle: const Text('Wides, last batter, retiring and more'),
@@ -657,7 +645,7 @@ class _Stepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 2, 8, 2),
+    padding: const EdgeInsets.fromLTRB(16, 2, 8, 2),
     child: Row(
       children: [
         Expanded(
@@ -705,7 +693,7 @@ class _TeamPicker extends StatelessWidget {
     padding: const EdgeInsets.only(bottom: 12),
     children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
         child: Text(
           'Choose a team',
           style: Theme.of(context).textTheme.headlineSmall,
@@ -786,7 +774,7 @@ class _TeamEditorState extends State<_TeamEditor> {
     );
     final note = TextStyle(color: colors.muted, fontSize: 14);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

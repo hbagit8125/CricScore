@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/auth_providers.dart';
 import '../../auth/auth_service.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/ui/scoreboard.dart';
 import '../../core/ui/ui.dart';
 
@@ -96,47 +97,37 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     final creating = _mode == _Mode.createAccount;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: Scaffold(
+      value: AppTheme.statusBar(Theme.of(context).brightness),
+      child: WaterScaffold(
         body: SafeArea(
-          top: false,
           child: SingleChildScrollView(
-            child: Form(
-              key: _form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ColoredBox(
-                    color: colors.board,
-                    child: SafeArea(
-                      bottom: false,
-                      child: ContentWidth(
-                        max: 460,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 56, 20, 32),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Wordmark(size: 54),
-                              const SizedBox(height: 18),
-                              Text(
-                                'Score every ball. Your matches are saved on '
-                                'this phone and backed up to your account.',
-                                style: text.bodyMedium?.copyWith(
-                                  color: colors.boardMuted,
-                                  fontSize: 16,
-                                ),
-                              ),
-                            ],
+            child: ContentWidth(
+              max: 460,
+              child: Form(
+                key: _form,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 48, 16, 28),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Wordmark(size: 46),
+                          const SizedBox(height: 16),
+                          Text(
+                            'Score every ball. Your matches are saved on '
+                            'this phone and backed up to your account.',
+                            style: text.bodyMedium?.copyWith(
+                              color: colors.muted,
+                              fontSize: 16,
+                            ),
                           ),
-                        ),
+                        ],
                       ),
                     ),
-                  ),
-                  ContentWidth(
-                    max: 460,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+                    GlassPanel(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -286,8 +277,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         ],
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 24),
+                  ],
+                ),
               ),
             ),
           ),
