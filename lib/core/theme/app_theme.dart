@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'app_colors.dart';
 
@@ -8,15 +9,20 @@ abstract final class AppFonts {
   /// columns of numbers line up.
   static const body = 'HankenGrotesk';
 
-  /// Painted-sign lettering for the scoreboard, keys and headings.
-  static const display = 'BigShoulders';
+  /// Round lettering for the score, bubbles and headings.
+  static const display = 'Fredoka';
 }
 
-/// Corner radii: small on things that are pressed, larger on sheets.
+/// Corner radii. Things that are pressed are fully round instead.
 abstract final class AppRadius {
-  static const plate = Radius.circular(4);
-  static const control = Radius.circular(10);
-  static const sheet = Radius.circular(18);
+  static const field = Radius.circular(20);
+  static const panel = Radius.circular(28);
+  static const sheet = Radius.circular(34);
+}
+
+abstract final class AppSpace {
+  /// From the edge of the screen to panels, titles and loose content.
+  static const page = 16.0;
 }
 
 abstract final class AppTheme {
@@ -25,6 +31,16 @@ abstract final class AppTheme {
   static ThemeData dark() => _build(AppColors.dark, Brightness.dark);
 
   static ThemeData outdoor() => _build(AppColors.outdoor, Brightness.light);
+
+  /// Dark clock and battery on light water, light ones on dark.
+  static SystemUiOverlayStyle statusBar(Brightness brightness) =>
+      (brightness == Brightness.dark
+              ? SystemUiOverlayStyle.light
+              : SystemUiOverlayStyle.dark)
+          .copyWith(
+            statusBarColor: Colors.transparent,
+            systemNavigationBarColor: Colors.transparent,
+          );
 
   static ThemeData _build(AppColors c, Brightness brightness) {
     final scheme = ColorScheme(
@@ -47,9 +63,7 @@ abstract final class AppTheme {
       secondaryContainer: c.selected,
       onSecondaryContainer: c.onSelected,
     );
-    const control = RoundedRectangleBorder(
-      borderRadius: BorderRadius.all(AppRadius.control),
-    );
+    const control = StadiumBorder();
     final side = BorderSide(color: c.line, width: c.edge);
     const buttonText = TextStyle(
       fontFamily: AppFonts.body,
@@ -62,20 +76,21 @@ abstract final class AppTheme {
       colorScheme: scheme,
       fontFamily: AppFonts.body,
       scaffoldBackgroundColor: c.background,
+      applyElevationOverlayColor: false,
       canvasColor: c.surface,
       splashFactory: InkRipple.splashFactory,
       extensions: [c],
     );
     TextStyle display(TextStyle? s, double size) => s!.copyWith(
       fontFamily: AppFonts.display,
-      fontWeight: FontWeight.w800,
+      fontWeight: FontWeight.w600,
       fontSize: size,
-      height: 1.1,
+      height: 1.15,
       letterSpacing: 0,
     );
     final t = base.textTheme;
     final field = OutlineInputBorder(
-      borderRadius: const BorderRadius.all(AppRadius.control),
+      borderRadius: const BorderRadius.all(AppRadius.field),
       borderSide: side,
     );
 
@@ -83,9 +98,9 @@ abstract final class AppTheme {
       textTheme: t
           .copyWith(
             displayLarge: display(t.displayLarge, 64),
-            headlineMedium: display(t.headlineMedium, 34),
-            headlineSmall: display(t.headlineSmall, 27),
-            titleLarge: display(t.titleLarge, 22),
+            headlineMedium: display(t.headlineMedium, 30),
+            headlineSmall: display(t.headlineSmall, 24),
+            titleLarge: display(t.titleLarge, 20),
             titleMedium: t.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
               fontSize: 16,
@@ -95,14 +110,15 @@ abstract final class AppTheme {
           )
           .apply(bodyColor: c.foreground, displayColor: c.foreground),
       appBarTheme: AppBarTheme(
-        backgroundColor: c.board,
+        backgroundColor: Colors.transparent,
+        systemOverlayStyle: statusBar(brightness),
         surfaceTintColor: Colors.transparent,
-        foregroundColor: c.onBoard,
+        foregroundColor: c.foreground,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleSpacing: 4,
-        titleTextStyle: display(t.titleLarge, 24).copyWith(color: c.onBoard),
+        titleTextStyle: display(t.titleLarge, 22).copyWith(color: c.foreground),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
@@ -110,9 +126,33 @@ abstract final class AppTheme {
           foregroundColor: c.onAccent,
           disabledBackgroundColor: c.key,
           disabledForegroundColor: c.muted,
-          minimumSize: const Size.fromHeight(54),
+          minimumSize: const Size.fromHeight(56),
           shape: control,
           textStyle: buttonText.copyWith(fontSize: 17),
+          backgroundBuilder: (context, states, child) => DecoratedBox(
+            decoration: ShapeDecoration(
+              shape: control,
+              // Light on the upper half, as on wet glass.
+              gradient: !c.glossy || states.contains(WidgetState.disabled)
+                  ? null
+                  : LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        for (final a in const [
+                          0.2,
+                          0.15,
+                          0.09,
+                          0.04,
+                          0.01,
+                          0.0,
+                        ])
+                          c.shine.withValues(alpha: a),
+                      ],
+                    ),
+            ),
+            child: child,
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -189,13 +229,12 @@ abstract final class AppTheme {
         ),
       ),
       tabBarTheme: TabBarThemeData(
-        labelColor: c.onBoard,
-        unselectedLabelColor: c.boardMuted,
+        labelColor: c.onSelected,
+        unselectedLabelColor: c.muted,
+        splashBorderRadius: const BorderRadius.all(Radius.circular(24)),
         dividerColor: Colors.transparent,
-        indicatorSize: TabBarIndicatorSize.label,
-        indicator: UnderlineTabIndicator(
-          borderSide: BorderSide(color: c.accent, width: 4),
-        ),
+        indicatorSize: TabBarIndicatorSize.tab,
+        indicator: ShapeDecoration(color: c.selected, shape: control),
         labelStyle: const TextStyle(
           fontFamily: AppFonts.body,
           fontSize: 15,
@@ -229,7 +268,7 @@ abstract final class AppTheme {
         color: c.surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: const BorderRadius.all(AppRadius.control),
+          borderRadius: const BorderRadius.all(AppRadius.field),
           side: side,
         ),
       ),
@@ -241,7 +280,9 @@ abstract final class AppTheme {
           fontSize: 15,
           color: c.onSelected,
         ),
-        shape: control,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(AppRadius.field),
+        ),
       ),
       switchTheme: SwitchThemeData(
         trackColor: WidgetStateProperty.resolveWith(
@@ -270,7 +311,7 @@ abstract final class AppTheme {
           fontSize: 14,
           fontWeight: FontWeight.w700,
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.page),
       ),
       dividerTheme: DividerThemeData(color: c.line, space: 1, thickness: 1),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: c.onAccent),

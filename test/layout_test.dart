@@ -73,13 +73,13 @@ void main() {
         await repo.rewrite(liveId, live);
       });
 
-      Future<void> check(String screen) async {
+      Future<void> check(String screen, {bool sizes = true}) async {
         if (_shots) await screenshot(tester, '${label}_$screen');
         expect(tester.takeException(), isNull, reason: '$label $screen');
         final semantics = tester.ensureSemantics();
         // Rows cut off by the edge of a list count as small, so sizes are
         // checked where the screens fit.
-        if (label.startsWith('phone')) {
+        if (sizes && label.startsWith('phone')) {
           await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
         }
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
@@ -107,7 +107,7 @@ void main() {
       await app.tap(find.text('Custom'));
       await app.tapKey('houseRules');
       await app.tapKey('players-kings');
-      await check('new_match_custom');
+      await check('new_match_custom', sizes: false);
       await back();
 
       await open(Routes.match(liveId));

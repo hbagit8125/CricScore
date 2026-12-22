@@ -19,7 +19,7 @@ class _SheetTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -73,7 +73,7 @@ class _OpenersSheetState extends State<OpenersSheet> {
       children: [
         if (widget.note != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: Text(
               widget.note!,
               key: const Key('inningsBreak'),
@@ -109,7 +109,7 @@ class _OpenersSheetState extends State<OpenersSheet> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
           child: FilledButton(
             key: const Key('startInnings'),
             onPressed: () => Navigator.pop(
@@ -377,7 +377,7 @@ class _WicketSheetState extends State<WicketSheet> {
                   }}',
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             child: GridView(
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
@@ -444,7 +444,7 @@ class _WicketSheetState extends State<WicketSheet> {
               onChanged: (v) => setState(() => _crossed = v),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               child: Text(
                 'Fielder, if you know',
                 style: TextStyle(color: context.colors.muted, fontSize: 14),
@@ -454,7 +454,7 @@ class _WicketSheetState extends State<WicketSheet> {
               height: 48,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 itemCount: widget.fielders.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 8),
                 itemBuilder: (context, i) {
@@ -471,7 +471,7 @@ class _WicketSheetState extends State<WicketSheet> {
             ),
           ],
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
             child: Row(
               children: [
                 for (final r in [0, 1, 2, 3]) ...[
@@ -540,35 +540,37 @@ class _Choice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    const shape = BorderRadius.all(AppRadius.control);
-    return Material(
-      color: onTap == null ? colors.surface : colors.key,
-      shape: RoundedRectangleBorder(
-        borderRadius: shape,
-        side: BorderSide(color: colors.line, width: colors.edge),
+    return CustomPaint(
+      painter: BubblePainter(
+        color: onTap == null ? colors.surface : colors.key,
+        colors: colors,
+        shadow: onTap != null,
       ),
-      child: InkWell(
-        borderRadius: shape,
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 54),
-          child: Center(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontFamily: numeral ? AppFonts.display : AppFonts.body,
-                    fontWeight: numeral ? FontWeight.w800 : FontWeight.w600,
-                    fontSize: numeral ? 28 : 16,
-                    height: 1.1,
-                    color: onTap == null ? colors.muted : colors.foreground,
-                    decoration: onTap == null && !numeral
-                        ? TextDecoration.lineThrough
-                        : null,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 54),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: numeral ? 8 : 16),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: numeral ? AppFonts.display : AppFonts.body,
+                      fontWeight: FontWeight.w600,
+                      fontSize: numeral ? 24 : 16,
+                      height: 1.1,
+                      color: onTap == null ? colors.muted : colors.foreground,
+                      decoration: onTap == null && !numeral
+                          ? TextDecoration.lineThrough
+                          : null,
+                    ),
                   ),
                 ),
               ),
@@ -767,7 +769,7 @@ class _Group extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      SectionTitle(label, padding: const EdgeInsets.fromLTRB(20, 16, 20, 4));
+      SectionTitle(label, padding: const EdgeInsets.fromLTRB(16, 16, 16, 4));
 }
 
 typedef Choice<T> = ({T value, String label, String? detail, Key? key});
@@ -887,7 +889,7 @@ class _EditBallSheetState extends State<EditBallSheet> {
                 '${widget.nameOf(widget.ball.strikerId)}',
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: SegmentedButton<bool>(
               segments: const [
                 ButtonSegment(value: false, label: Text('Change it')),
@@ -899,7 +901,7 @@ class _EditBallSheetState extends State<EditBallSheet> {
           ),
           const SizedBox(height: 12),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Wrap(
               spacing: 8,
               runSpacing: 4,
@@ -922,14 +924,14 @@ class _EditBallSheetState extends State<EditBallSheet> {
               onChanged: (v) => setState(() => _keepWicket = v),
             ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
             child: Text(
               _insert ? 'Runs off the missed ball' : 'What it should be',
               style: TextStyle(color: colors.muted, fontSize: 14),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
             child: Row(
               children: [
                 for (final r in [0, 1, 2, 3, 4, 5, 6]) ...[

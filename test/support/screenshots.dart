@@ -21,6 +21,12 @@ Future<void> loadAppFonts() async {
 
 /// Saves what is on screen to build/screenshots/[name].png.
 Future<void> screenshot(WidgetTester tester, String name) async {
+  // Tests draw shadows as hard shapes unless told otherwise.
+  debugDisableShadows = false;
+  for (final box in tester.allRenderObjects) {
+    box.markNeedsPaint();
+  }
+  await tester.pump();
   final view = tester.binding.renderViews.first;
   final layer = view.debugLayer! as OffsetLayer;
   await tester.runAsync(() async {
@@ -33,4 +39,5 @@ Future<void> screenshot(WidgetTester tester, String name) async {
     await file.writeAsBytes(bytes!.buffer.asUint8List());
     image.dispose();
   });
+  debugDisableShadows = true;
 }

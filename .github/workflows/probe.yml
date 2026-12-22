@@ -1,0 +1,24 @@
+name: Probe
+on:
+  push:
+    branches: [qa-ui]
+concurrency: { group: probe-ui, cancel-in-progress: true }
+permissions: { contents: write }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: '3.47.8', cache: true }
+      - run: flutter pub get
+      - run: flutter analyze || true
+      - run: flutter test test/layout_test.dart --dart-define=SHOTS=true --reporter expanded --no-color --timeout 60s || true
+      - name: Save screenshots to a temporary branch
+        run: |
+          mkdir -p build/screenshots && cd build/screenshots && date > stamp && git init -q -b qa-shots && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm shots
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" qa-shots
+      - run: flutter test --reporter expanded --no-color --timeout 120s || true
+      - run: cd packages/cricket_engine && dart test --reporter expanded --no-color | tail -30

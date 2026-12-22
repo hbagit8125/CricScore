@@ -94,6 +94,17 @@ void main() {
     await unmountApp(tester);
   });
 
+  testWidgets('starts in the light theme, even on a dark phone', (
+    tester,
+  ) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await pumpApp(tester);
+    final context = tester.element(find.text('No matches yet'));
+    expect(Theme.of(context).brightness, Brightness.light);
+    await unmountApp(tester);
+  });
+
   testWidgets('saved matches are listed, live ones first', (tester) async {
     TeamSheet team(String id, String name) => TeamSheet(
       id: id,
@@ -333,24 +344,19 @@ void main() {
             ('page', c.background),
             ('surface', c.surface),
             ('key', c.key),
+            ('water', c.water),
           ]) ...{
             'foreground on $on': (c.foreground, back),
             'muted on $on': (c.muted, back),
             'wicket on $on': (c.wicket, back),
             'extras on $on': (c.extras, back),
+            'accent on $on': (c.accent, back),
           },
           'on runs': (c.onSemantic, c.runs),
           'on wicket': (c.onSemantic, c.wicket),
           'on extras': (c.onSemantic, c.extras),
           'on accent': (c.onAccent, c.accent),
           'on selected': (c.onSelected, c.selected),
-          'on board': (c.onBoard, c.board),
-          'muted on board': (c.boardMuted, c.board),
-          'accent on board': (c.accent, c.board),
-          'accent on plate': (c.accent, c.plate),
-          'ball: runs': (c.plate, c.boardRuns),
-          'ball: wicket': (c.plate, c.boardWicket),
-          'ball: extras': (c.plate, c.boardExtras),
         };
         for (final MapEntry(key: what, value: (a, b)) in pairs.entries) {
           expect(ratio(a, b), greaterThanOrEqualTo(4.5), reason: what);

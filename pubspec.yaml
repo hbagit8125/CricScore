@@ -48,9 +48,9 @@ flutter:
           weight: 600
         - asset: assets/fonts/HankenGrotesk-Bold.ttf
           weight: 700
-    - family: BigShoulders
+    - family: Fredoka
       fonts:
-        - asset: assets/fonts/BigShoulders-Bold.ttf
+        - asset: assets/fonts/Fredoka-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Fredoka-Bold.ttf
           weight: 700
-        - asset: assets/fonts/BigShoulders-ExtraBold.ttf
-          weight: 800

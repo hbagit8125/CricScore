@@ -93,6 +93,18 @@ String ballLabel(Delivery d, MatchRules rules) {
   return '$base W';
 }
 
+/// How far an innings has come, from 0 to 1: runs towards the target in a
+/// chase, otherwise balls bowled. Without either, 0.
+double inningsProgress(InningsState inn) {
+  if (inn.target case final target? when target > 0) {
+    return (inn.runs / target).clamp(0, 1);
+  }
+  if (inn.ballLimit case final limit? when limit > 0) {
+    return (inn.legalBalls / limit).clamp(0, 1);
+  }
+  return 0;
+}
+
 /// A ball said aloud: "Four", "Wide, 2 runs", "Wicket, run out".
 String ballInWords(Delivery d, MatchRules rules) {
   String count(int n, String one, String many) =>

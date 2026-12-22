@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/glass.dart';
 import '../scoring_logic.dart';
 
 /// The scoring keypad. Always on screen; one tap records an ordinary ball.
@@ -48,7 +49,7 @@ class Keypad extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final tall = compact ? 48.0 : 58.0;
+    final tall = compact ? 48.0 : 64.0;
     const low = 48.0;
     Widget runs(int n) => _Key(
       key: Key('runs$n'),
@@ -119,7 +120,7 @@ class Keypad extends StatelessWidget {
       children: [
         // Always one line, so the keys never move under the thumb.
         Padding(
-          padding: const EdgeInsets.only(left: 2, bottom: 8),
+          padding: const EdgeInsets.only(left: 6, bottom: 8),
           child: Text(
             arming ? _armedHint(armed) : position,
             key: Key(arming ? 'armedHint' : 'nextBall'),
@@ -200,7 +201,7 @@ class _Row extends StatelessWidget {
     child: Row(
       children: [
         for (final (i, (flex, key)) in keys.indexed) ...[
-          if (i > 0) const SizedBox(width: 8),
+          if (i > 0) const SizedBox(width: 6),
           Expanded(flex: flex, child: key),
         ],
       ],
@@ -208,8 +209,9 @@ class _Row extends StatelessWidget {
   );
 }
 
-/// One key: flat, with a solid colour for 4, 6 and Wicket. Sinks a little
-/// under the thumb.
+/// One key, as a bubble: round for runs, long for the rest. It sinks a
+/// little under the thumb, and a ring runs out from it when a runs key is
+/// let go.
 class _Key extends StatefulWidget {
   const _Key({
     super.key,
@@ -240,20 +242,35 @@ class _Key extends StatefulWidget {
   State<_Key> createState() => _KeyState();
 }
 
-class _KeyState extends State<_Key> {
+class _KeyState extends State<_Key> with SingleTickerProviderStateMixin {
   var _down = false;
+  late final _ring = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+  );
+
+  @override
+  void dispose() {
+    _ring.dispose();
+    super.dispose();
+  }
 
   void _press(bool down) {
     if (_down != down) setState(() => _down = down);
+  }
+
+  void _tap() {
+    if (widget.numeral && !MediaQuery.disableAnimationsOf(context)) {
+      _ring.forward(from: 0);
+    }
+    widget.onTap!();
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final enabled = widget.onTap != null;
-    final base = widget.fill ?? colors.key;
-    final ink = widget.ink ?? colors.foreground;
-    const radius = BorderRadius.all(AppRadius.control);
+    final ink = enabled ? widget.ink ?? colors.foreground : colors.muted;
     final display = widget.numeral || widget.large;
     final text = Text(
       widget.label,
@@ -262,15 +279,16 @@ class _KeyState extends State<_Key> {
       style: TextStyle(
         fontFamily: display ? AppFonts.display : AppFonts.body,
         fontSize: widget.numeral
-            ? 34
+            ? 30
             : widget.large
-            ? 28
+            ? 24
             : 15,
         height: 1.1,
-        fontWeight: display ? FontWeight.w800 : FontWeight.w700,
-        color: enabled ? ink : colors.muted,
+        fontWeight: display ? FontWeight.w600 : FontWeight.w700,
+        color: ink,
       ),
     );
+    final tint = widget.ink ?? colors.accent;
     return Semantics(
       button: true,
       label: widget.semantics,
@@ -278,47 +296,87 @@ class _KeyState extends State<_Key> {
       enabled: enabled,
       onTap: widget.onTap,
       excludeSemantics: true,
-      child: AnimatedScale(
-        scale: _down ? 0.95 : 1,
-        duration: const Duration(milliseconds: 80),
-        child: Material(
-          color: enabled ? base : colors.background,
-          shape: RoundedRectangleBorder(
-            borderRadius: radius,
-            side: enabled && widget.fill != null
-                ? BorderSide.none
-                : BorderSide(color: colors.line, width: colors.edge),
-          ),
-          child: InkWell(
-            borderRadius: radius,
-            onTap: widget.onTap,
-            onHighlightChanged: enabled ? _press : null,
-            child: SizedBox(
-              height: widget.height,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Center(
-                  // Labels stay on one line, whatever the text size.
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: widget.icon == null
-                        ? text
-                        : Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                widget.icon,
-                                size: 20,
-                                color: enabled ? ink : colors.muted,
-                              ),
-                              const SizedBox(width: 6),
-                              text,
-                            ],
+      child: Center(
+        heightFactor: 1,
+        child: SizedBox(
+          width: widget.numeral ? widget.height : double.infinity,
+          height: widget.height,
+          child: Stack(
+            clipBehavior: Clip.none,
+            fit: StackFit.expand,
+            children: [
+              if (widget.numeral)
+                ScaleTransition(
+                  scale: Tween(begin: 0.9, end: 1.3).animate(
+                    CurvedAnimation(parent: _ring, curve: Curves.easeOut),
+                  ),
+                  child: FadeTransition(
+                    opacity: TweenSequence([
+                      TweenSequenceItem(
+                        tween: Tween(begin: 0.0, end: 0.7),
+                        weight: 1,
+                      ),
+                      TweenSequenceItem(
+                        tween: Tween(begin: 0.7, end: 0.0),
+                        weight: 5,
+                      ),
+                    ]).animate(_ring),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: widget.fill ?? tint,
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              AnimatedScale(
+                scale: _down ? 0.92 : 1,
+                duration: const Duration(milliseconds: 90),
+                child: Opacity(
+                  opacity: enabled || !colors.glossy ? 1 : 0.65,
+                  child: CustomPaint(
+                    painter: BubblePainter(
+                      color: enabled
+                          ? widget.fill ?? colors.key
+                          : colors.surface,
+                      colors: colors,
+                      tinted: enabled && widget.fill != null,
+                      shadow: enabled,
+                    ),
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: InkWell(
+                        customBorder: const StadiumBorder(),
+                        onTap: enabled ? _tap : null,
+                        onHighlightChanged: enabled ? _press : null,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 9),
+                          child: Center(
+                            // Labels stay on one line, whatever the text size.
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: widget.icon == null
+                                  ? text
+                                  : Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(widget.icon, size: 20, color: ink),
+                                        const SizedBox(width: 6),
+                                        text,
+                                      ],
+                                    ),
+                            ),
                           ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
+            ],
           ),
         ),
       ),
