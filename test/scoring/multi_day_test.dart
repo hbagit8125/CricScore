@@ -94,7 +94,7 @@ void main() {
     expect(find.text('Day 1 of 2'), findsOneWidget);
 
     await record(app, fours(current(tester), 26).events);
-    expect(find.text('104/0'), findsOneWidget);
+    expect(findScore('104/0'), findsOneWidget);
     await more(app, 'declare');
     await app.tapKey('confirm');
     expect(innings(tester).number, 2);
@@ -146,10 +146,10 @@ void main() {
 
     await app.tapKey('runs1');
     expect(find.byKey(const Key('stopped')), findsNothing);
-    expect(find.text('5/0'), findsOneWidget);
+    expect(findScore('5/0'), findsOneWidget);
 
     await app.tapKey('scorecard');
-    expect(find.text('CLOSE OF PLAY'), findsOneWidget);
+    expect(find.text('Close of play'), findsOneWidget);
     expect(find.text('Team A 4/0'), findsOneWidget);
     await app.stop();
   });
@@ -262,7 +262,7 @@ void main() {
     await app.tap(find.text('Enforce'));
     expect(current(tester).events, events.sublist(0, followOn + 1));
     expect(
-      find.textContaining('Follow-on · West Indies 243/10'),
+      find.textContaining('Follow-on. West Indies 243/10'),
       findsOneWidget,
     );
     await tester.tapAt(const Offset(10, 10));

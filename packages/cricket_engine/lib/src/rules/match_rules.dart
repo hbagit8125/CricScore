@@ -143,17 +143,24 @@ final class MatchRules {
   });
 
   /// A starting point for local cricket: any overs and team size.
+  ///
+  /// Each bowler gets a fifth of the overs unless [bowlerLimit] says
+  /// otherwise. Sides of fewer than six have no limit: with a fifth each
+  /// they run out of bowlers before the innings ends.
   factory MatchRules.custom({
     required int overs,
     int playersPerSide = 11,
     int ballsPerOver = 6,
+    BowlerLimit? bowlerLimit,
   }) {
     return MatchRules(
       name: 'Custom',
       playersPerSide: playersPerSide,
       ballsPerOver: ballsPerOver,
       ballsPerInnings: overs * ballsPerOver,
-      bowlerLimit: const FifthOfInnings(),
+      bowlerLimit:
+          bowlerLimit ??
+          (playersPerSide < 6 ? const NoBowlerLimit() : const FifthOfInnings()),
     );
   }
 

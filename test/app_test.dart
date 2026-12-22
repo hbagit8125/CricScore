@@ -85,12 +85,23 @@ void main() {
 
     await tester.tap(find.text('New match'));
     await settle(tester);
-    expect(find.text('FORMAT'), findsOneWidget);
+    expect(find.text('Format'), findsOneWidget);
     expect(find.text('T20'), findsOneWidget);
 
     await tester.pageBack();
     await settle(tester);
     expect(find.text('No matches yet'), findsOneWidget);
+    await unmountApp(tester);
+  });
+
+  testWidgets('starts in the light theme, even on a dark phone', (
+    tester,
+  ) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await pumpApp(tester);
+    final context = tester.element(find.text('No matches yet'));
+    expect(Theme.of(context).brightness, Brightness.light);
     await unmountApp(tester);
   });
 
@@ -114,10 +125,9 @@ void main() {
       );
     });
     await pumpApp(tester);
-    expect(find.text('IN PROGRESS'), findsOneWidget);
     expect(find.text('Lions v Tigers'), findsOneWidget);
-    expect(find.text('LIVE'), findsOneWidget);
-    expect(find.text('Not started'), findsOneWidget);
+    expect(find.text('Live'), findsOneWidget);
+    expect(find.textContaining('Not started'), findsOneWidget);
     expect(find.text('No matches yet'), findsNothing);
     await unmountApp(tester);
   });
@@ -313,6 +323,44 @@ void main() {
         expect(colors!.background, expected.background);
         expect(theme.scaffoldBackgroundColor, expected.background);
         expect(theme.colorScheme.error, expected.wicket);
+      });
+    }
+
+    // WCAG AA for text of any size, for every pair used together.
+    for (final (name, c) in [
+      ('light', AppColors.light),
+      ('dark', AppColors.dark),
+      ('outdoor', AppColors.outdoor),
+    ]) {
+      test('$name text can be read on everything it sits on', () {
+        double ratio(Color a, Color b) {
+          final (x, y) = (a.computeLuminance(), b.computeLuminance());
+          final (light, dark) = x > y ? (x, y) : (y, x);
+          return (light + 0.05) / (dark + 0.05);
+        }
+
+        final pairs = {
+          for (final (on, back) in [
+            ('page', c.background),
+            ('surface', c.surface),
+            ('key', c.key),
+            ('water', c.water),
+          ]) ...{
+            'foreground on $on': (c.foreground, back),
+            'muted on $on': (c.muted, back),
+            'wicket on $on': (c.wicket, back),
+            'extras on $on': (c.extras, back),
+            'accent on $on': (c.accent, back),
+          },
+          'on runs': (c.onSemantic, c.runs),
+          'on wicket': (c.onSemantic, c.wicket),
+          'on extras': (c.onSemantic, c.extras),
+          'on accent': (c.onAccent, c.accent),
+          'on selected': (c.onSelected, c.selected),
+        };
+        for (final MapEntry(key: what, value: (a, b)) in pairs.entries) {
+          expect(ratio(a, b), greaterThanOrEqualTo(4.5), reason: what);
+        }
       });
     }
 

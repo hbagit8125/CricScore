@@ -5,13 +5,12 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/ui/glass.dart';
 import 'scorecard_screen.dart';
 
 /// Series colours, checked for colour-blind separation and contrast against
-/// each theme's card surface. The first innings is always green.
-const _seriesLight = [Color(0xFF1F8A4C), Color(0xFF2F5FD0)];
-const _seriesDark = [Color(0xFF25A85C), Color(0xFF5B8DEF)];
+/// each theme's surface. The first innings is always blue.
+const _seriesLight = [Color(0xFF0B63AE), Color(0xFFA85F00)];
+const _seriesDark = [Color(0xFF7CCBFF), Color(0xFFFFB84D)];
 
 /// Runs and wickets per over for one innings.
 final class ChartSeries {
@@ -88,7 +87,12 @@ class _ChartsViewState extends State<ChartsView> {
     );
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        16,
+        20,
+        32 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         if (pairs > 1)
           Padding(
@@ -118,7 +122,7 @@ class _ChartsViewState extends State<ChartsView> {
                     height: 12,
                     decoration: BoxDecoration(
                       color: palette[i],
-                      borderRadius: BorderRadius.circular(3),
+                      shape: BoxShape.circle,
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -137,9 +141,10 @@ class _ChartsViewState extends State<ChartsView> {
         ),
         const SizedBox(height: 12),
         _Readout(series: series, over: selected),
-        const _Title('Worm'),
+        const _Title('Runs over by over'),
         _ChartFrame(
           key: const Key('worm'),
+          label: 'Runs added over by over',
           onSelect: select,
           painter: _WormPainter(
             series: series,
@@ -152,6 +157,7 @@ class _ChartsViewState extends State<ChartsView> {
         const _Title('Runs per over'),
         _ChartFrame(
           key: const Key('manhattan'),
+          label: 'Runs in each over',
           onSelect: select,
           painter: _ManhattanPainter(
             series: series,
@@ -196,7 +202,7 @@ class _Readout extends StatelessWidget {
           '${s.label}: ${s.overs[o].runs} '
               '${s.overs[o].runs == 1 ? 'run' : 'runs'}'
               '${s.overs[o].wickets > 0 ? ', ${s.overs[o].wickets} wkt' : ''}'
-              ' · ${s.overs[o].total} after the over',
+              '. ${s.overs[o].total} after the over',
     ];
     return Column(
       key: const Key('chartReadout'),
@@ -213,7 +219,14 @@ class _Readout extends StatelessWidget {
 }
 
 class _ChartFrame extends StatelessWidget {
-  const _ChartFrame({super.key, required this.painter, required this.onSelect});
+  const _ChartFrame({
+    super.key,
+    required this.label,
+    required this.painter,
+    required this.onSelect,
+  });
+
+  final String label;
 
   final CustomPainter painter;
 
@@ -221,10 +234,10 @@ class _ChartFrame extends StatelessWidget {
   final ValueChanged<double> onSelect;
 
   @override
-  Widget build(BuildContext context) => GlassPanel(
-    padding: const EdgeInsets.fromLTRB(4, 12, 12, 4),
+  Widget build(BuildContext context) => Semantics(
+    label: label,
     child: SizedBox(
-      height: 184,
+      height: 208,
       child: LayoutBuilder(
         builder: (context, box) {
           void at(Offset p) => onSelect(
@@ -314,11 +327,7 @@ abstract class _Plot extends CustomPainter {
 
   void wicketDot(Canvas canvas, Offset at) {
     canvas
-      ..drawCircle(
-        at,
-        5,
-        Paint()..color = Color.alphaBlend(colors.surface, colors.background),
-      )
+      ..drawCircle(at, 5, Paint()..color = colors.background)
       ..drawCircle(at, 4, Paint()..color = colors.wicket);
   }
 
@@ -334,7 +343,8 @@ abstract class _Plot extends CustomPainter {
         text: s,
         style: TextStyle(
           color: colors.muted,
-          fontSize: 11,
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
           fontFamily: AppFonts.body,
         ),
       ),
@@ -394,7 +404,7 @@ class _WormPainter extends _Plot {
         Paint()
           ..color = palette[i]
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
+          ..strokeWidth = 2.5
           ..strokeJoin = StrokeJoin.round,
       );
     }
@@ -436,7 +446,7 @@ class _ManhattanPainter extends _Plot {
       for (var o = 0; o < s.overs.length; o++) {
         final x = plot.left + slot * o + inset + i * (width + gap);
         final y = yOf(s.overs[o].runs);
-        final radius = Radius.circular(math.min(4, width / 2));
+        final radius = Radius.circular(math.min(8, width / 2));
         if (s.overs[o].runs > 0) {
           canvas.drawRRect(
             RRect.fromRectAndCorners(

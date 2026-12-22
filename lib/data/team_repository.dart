@@ -15,7 +15,9 @@ class TeamRepository {
   final DateTime Function() _clock;
 
   /// Saves [team] and its players in batting order, replacing any earlier
-  /// version with the same id.
+  /// version with the same id. Players saved before who are not in [team]
+  /// stay in the squad, after the others, so a small-sided match never
+  /// loses anyone.
   Future<void> save(TeamSheet team) {
     return _db.transaction(() async {
       await _db
@@ -29,22 +31,46 @@ class TeamRepository {
               needsUpload: const Value(true),
             ),
           );
+      final before =
+          await (_db.select(_db.players)
+                ..where((p) => p.teamId.equals(team.id))
+                ..orderBy([(p) => OrderingTerm.asc(p.position)]))
+              .get();
+      final playing = {for (final p in team.squad) p.id};
+      final squad = [
+        for (final p in team.squad) (id: p.id, name: p.name),
+        for (final p in before)
+          if (!playing.contains(p.id)) (id: p.id, name: p.name),
+      ];
       await (_db.delete(
         _db.players,
       )..where((p) => p.teamId.equals(team.id))).go();
       await _db.batch((b) {
         b.insertAll(_db.players, [
-          for (var i = 0; i < team.squad.length; i++)
+          for (final (i, p) in squad.indexed)
             PlayersCompanion.insert(
-              id: team.squad.elementAt(i).id,
+              id: p.id,
               teamId: team.id,
-              name: team.squad.elementAt(i).name,
+              name: p.name,
               position: i,
             ),
         ]);
       });
     });
   }
+
+  /// Corrects a saved player's name, for the next match they play in.
+  Future<void> renamePlayer(String playerId, String name) =>
+      _db.transaction(() async {
+        final player = await (_db.select(
+          _db.players,
+        )..where((p) => p.id.equals(playerId))).getSingleOrNull();
+        if (player == null) return;
+        await (_db.update(_db.players)..where((p) => p.id.equals(playerId)))
+            .write(PlayersCompanion(name: Value(name)));
+        await (_db.update(_db.teams)..where((t) => t.id.equals(player.teamId)))
+            .write(const TeamsCompanion(needsUpload: Value(true)));
+      });
 
   /// Most recently used first. Players come back in batting order as one
   /// list; the caller decides who plays.

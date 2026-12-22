@@ -85,7 +85,10 @@ void main() {
     );
     expect(reloaded.state.currentInnings!.runs, 6);
     expect(reloaded.state.currentInnings!.freeHitNext, isTrue);
-    expect((await repo().watchAll().first).single.summary, 'Lions 6/0 (0.1)');
+    expect(
+      (await repo().watchAll().first).single.summary,
+      'Lions 6/0 (0.1 ov)',
+    );
   });
 
   test('a refused event is not saved and the match is unchanged', () async {
@@ -224,5 +227,28 @@ void main() {
     saved = await teams.watchAll().first;
     expect(saved.single.players.first.name, 'Lions 11');
     expect(saved.single.players, hasLength(11));
+  });
+
+  test('a small-sided match does not lose the rest of the squad', () async {
+    final teams = TeamRepository(db);
+    final lions = setup().teamA;
+    await teams.save(lions);
+    await teams.save(
+      TeamSheet(id: 'LIO', name: 'Lions', players: lions.players.sublist(3, 8)),
+    );
+    final saved = (await teams.watchAll().first).single.players;
+    expect(saved, hasLength(11));
+    expect(saved.first.name, 'Lions 4');
+    expect(saved.last.name, 'Lions 11');
+  });
+
+  test('renaming a player in a match renames the saved player', () async {
+    final teams = TeamRepository(db);
+    await teams.save(setup().teamA);
+    final id = await repo().create(setup());
+    final c = await controllerFor(id);
+    await c.renamePlayer('A1', 'Sanju');
+    final saved = (await teams.watchAll().first).single.players;
+    expect(saved.first.name, 'Sanju');
   });
 }

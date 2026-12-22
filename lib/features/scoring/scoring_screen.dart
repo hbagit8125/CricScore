@@ -9,9 +9,9 @@ import '../../app/router.dart';
 import '../../core/preferences.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/ui/glass.dart';
+import '../../core/ui/ui.dart';
 import '../../data/providers.dart';
-import 'ball_edit.dart';
+import 'correct_ball.dart';
 import 'scoring_logic.dart';
 import 'widgets/keypad.dart';
 import 'widgets/score_panels.dart';
@@ -41,13 +41,13 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
   /// until the next ball. Not a snackbar, which would cover the keypad.
   ({int index, ChooseBatter question})? _cameIn;
 
-  /// The last celebration: FOUR!, SIX! or OUT!, replayed when [id] changes.
-  ({int id, String text, Color color})? _burst;
+  /// The last celebration: Four, Six or Out, replayed when its id changes.
+  ({int id, String text, Color fill})? _burst;
 
-  void _celebrate(String text, Color color) {
+  void _celebrate(String text, Color fill) {
     if (MediaQuery.disableAnimationsOf(context)) return;
     setState(
-      () => _burst = (id: (_burst?.id ?? 0) + 1, text: text, color: color),
+      () => _burst = (id: (_burst?.id ?? 0) + 1, text: text, fill: fill),
     );
   }
 
@@ -85,11 +85,19 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
 
     return switch (async) {
       AsyncData(:final value) => _scaffold(value),
-      AsyncError(:final error) => GlassScaffold(
+      AsyncError() => WaterScaffold(
         appBar: AppBar(),
-        body: Center(child: Text('This match could not be opened.\n$error')),
+        body: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'This match could not be opened. Go back and try again; its '
+              'balls are still saved.',
+            ),
+          ),
+        ),
       ),
-      _ => const GlassScaffold(body: SizedBox.shrink()),
+      _ => const WaterScaffold(body: SizedBox.shrink()),
     };
   }
 
@@ -104,119 +112,135 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
     final nameOf = nameLookup(setup);
     final colors = context.colors;
 
-    return GlassScaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${setup.teamA.name} v ${setup.teamB.name}'),
-            Text(
-              setup.rules.name,
-              style: TextStyle(fontSize: 13, color: colors.muted),
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            key: const Key('scorecard'),
-            tooltip: 'Scorecard',
-            icon: const Icon(Icons.table_chart_outlined),
-            onPressed: () => context.push(Routes.scorecard(widget.matchId)),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      GlassPanel(
-                        tint: colors.runs,
-                        radius: 26,
-                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
-                        child: Stack(
-                          children: [
-                            ScoreHeader(
-                              innings: inn,
-                              setup: setup,
-                              day: dayLabel(state),
-                              lead: leadLine(state),
-                            ),
-                            if (_burst case final b?)
-                              Positioned.fill(
-                                child: IgnorePointer(
-                                  child: _Burst(
-                                    key: ValueKey(b.id),
-                                    text: b.text,
-                                    color: b.color,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      if (state.stoppedFor case final k?) ...[
-                        _StoppedBanner(
-                          title: k == StoppageKind.stumps
-                              ? 'Stumps, day ${state.day - 1}'
-                              : stoppageName(k),
-                          detail: k == StoppageKind.stumps
-                              ? 'Day ${state.day} starts with the next ball'
-                              : 'Play resumes with the next ball',
-                        ),
-                        const SizedBox(height: 8),
-                      ],
-                      if (_cameIn case final c?) ...[
-                        _CameInBanner(
-                          name: nameOf(c.question.suggested),
-                          onChange: () => _changeBatter(c.index, c.question),
-                        ),
-                        const SizedBox(height: 8),
-                      ],
-                      if (inn.batters.isNotEmpty) ...[
-                        BattersPanel(innings: inn, nameOf: nameOf),
-                        const SizedBox(height: 8),
-                        BowlerPanel(innings: inn, nameOf: nameOf),
-                        const SizedBox(height: 8),
-                        GlassPanel(
-                          radius: 18,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
-                          ),
-                          child: OverStrip(
-                            innings: inn,
-                            rules: setup.rules,
-                            onBallTap: (d) => _editBall(match, d),
-                          ),
-                        ),
-                      ],
-                    ],
+    final size = MediaQuery.sizeOf(context);
+    final sideBySide = size.width > size.height && size.height < 560;
+    final compact = size.height < 700 || sideBySide;
+
+    final board = Stack(
+      children: [
+        ScoreBoard(
+          innings: inn,
+          setup: setup,
+          day: dayLabel(state),
+          lead: leadLine(state),
+          compact: compact,
+          child: inn.batters.isEmpty
+              ? null
+              : Padding(
+                  padding: EdgeInsets.only(top: compact ? 4 : 10),
+                  child: OverStrip(
+                    innings: inn,
+                    rules: setup.rules,
+                    onBallTap: (d) =>
+                        correctBall(context, _controller, match, d),
                   ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              GlassPanel(
-                radius: 28,
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-                child: _bottom(match),
-              ),
-            ],
-          ),
         ),
+        if (_burst case final b?)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ExcludeSemantics(
+                child: _Burst(
+                  key: ValueKey(b.id),
+                  text: b.text,
+                  fill: b.fill,
+                  ink: colors.onSemantic,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+    final canChangeBowler =
+        !state.isComplete && inn.bowlerId != null && !inn.isClosed;
+    final details = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        board,
+        if (state.stoppedFor case final k?)
+          _Notice(
+            key: const Key('stopped'),
+            icon: Icons.pause_circle_outline,
+            title: k == StoppageKind.stumps
+                ? 'Stumps, day ${state.day - 1}'
+                : stoppageName(k),
+            detail: k == StoppageKind.stumps
+                ? 'Day ${state.day} starts with the next ball'
+                : 'Play resumes with the next ball',
+          ),
+        if (_cameIn case final c?)
+          _Notice(
+            key: const Key('cameIn'),
+            icon: Icons.login_rounded,
+            title: '${nameOf(c.question.suggested)} comes in',
+            action: TextButton(
+              key: const Key('changeBatter'),
+              onPressed: () => _changeBatter(c.index, c.question),
+              child: const Text('Change'),
+            ),
+          ),
+        if (inn.batters.isNotEmpty) ...[
+          SizedBox(height: compact ? 6 : 12),
+          AtTheCrease(
+            compact: compact && !sideBySide,
+            innings: inn,
+            nameOf: nameOf,
+            onChangeBowler: canChangeBowler ? () => _changeBowler(match) : null,
+          ),
+          SizedBox(height: compact ? 6 : 12),
+        ],
+      ],
+    );
+    final tray = SafeArea(
+      top: false,
+      left: false,
+      child: GlassPanel(
+        margin: EdgeInsets.fromLTRB(sideBySide ? 0 : 8, 0, 8, 8),
+        padding: EdgeInsets.fromLTRB(12, compact ? 8 : 12, 12, 12),
+        radius: AppRadius.sheet,
+        child: _bottom(match, compact: compact),
       ),
+    );
+
+    return WaterScaffold(
+      appBar: AppBar(
+        toolbarHeight: compact ? 48 : null,
+        title: Text(
+          '${setup.teamA.name} v ${setup.teamB.name}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 18),
+        ),
+        actions: [
+          TextButton(
+            key: const Key('scorecard'),
+            style: TextButton.styleFrom(foregroundColor: colors.foreground),
+            onPressed: () => context.push(Routes.scorecard(widget.matchId)),
+            child: const Text('Scorecard'),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: sideBySide
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: SingleChildScrollView(child: details)),
+                Expanded(child: SingleChildScrollView(child: tray)),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: SingleChildScrollView(child: details)),
+                tray,
+              ],
+            ),
     );
   }
 
   /// The keypad, or what to do instead when play cannot continue yet.
-  Widget _bottom(Match match) {
+  Widget _bottom(Match match, {required bool compact}) {
     final state = match.state;
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
@@ -228,7 +252,7 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
             state.result!.describe(match.setup),
             key: const Key('result'),
             textAlign: TextAlign.center,
-            style: text.headlineSmall?.copyWith(color: colors.runs),
+            style: text.headlineSmall,
           ),
           const SizedBox(height: 12),
           FilledButton(
@@ -277,14 +301,20 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
                 '${match.setup.team(state.currentInnings!.battingTeamId).name}: '
                 '${line.toLowerCase()}',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: colors.extras),
+                style: TextStyle(
+                  color: colors.foreground,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             if (chaseLine(state.currentInnings!) case final line?)
               Text(
                 '${match.setup.team(state.currentInnings!.battingTeamId).name}: '
                 '${line.toLowerCase()}',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: colors.extras),
+                style: TextStyle(
+                  color: colors.foreground,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             const SizedBox(height: 12),
           ],
@@ -323,6 +353,9 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
     }
     return Keypad(
       leftHanded: ref.watch(preferencesProvider).value?.leftHanded ?? false,
+      compact: compact,
+      position: nextBallLabel(state.currentInnings!),
+      undoLabel: undoLabel(match),
       armed: _armed,
       canUndo: match.canUndo,
       onRuns: _runs,
@@ -347,15 +380,21 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
     } on IllegalEventException catch (e) {
       _toast(e.message);
       return false;
+    } on Object {
+      // Most likely the stored match moved on, for example from another
+      // phone. Show what is stored rather than a score that is not.
+      await _controller.reload();
+      _toast('That was not saved. Check the score and enter it again.');
+      return false;
     }
   }
 
-  Future<void> _runs(int runs) async {
-    final delivery = deliveryFor(_armed, runs);
+  Future<void> _runs(int runs, {bool allRun = false}) async {
+    final delivery = deliveryFor(_armed, runs, allRun: allRun);
     setState(() => _armed = ArmedExtra.none);
     if (await _apply(delivery)) {
       if (delivery.boundary != 0 && delivery.runsTo == RunsTo.batter) {
-        _celebrate(delivery.boundary == 6 ? 'SIX!' : 'FOUR!', _colors.runs);
+        _celebrate(delivery.boundary == 6 ? 'Six' : 'Four', _colors.runs);
       }
       if (delivery.boundary != 0) {
         await HapticFeedback.mediumImpact();
@@ -381,7 +420,7 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
     if (delivery == null || !mounted) return;
     setState(() => _armed = ArmedExtra.none);
     if (await _apply(delivery)) {
-      _celebrate('OUT!', _colors.wicket);
+      _celebrate('Out', _colors.wicket);
       await HapticFeedback.heavyImpact();
     }
   }
@@ -406,7 +445,6 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
         .where((i) => i.kind == InningsKind.regular && i.isClosed)
         .length;
     final bothIn = inn.strikerId != null && inn.nonStrikerId != null;
-    final midOver = inn.currentOver?.deliveries.isNotEmpty ?? false;
     final legalThisOver =
         inn.currentOver?.deliveries.where((d) => d.delivery.isLegal).length ??
         0;
@@ -414,13 +452,14 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
       context,
       MoreSheet(
         enabled: {
+          MoreAction.fourRun,
           MoreAction.fiveRuns,
           if (bothIn) MoreAction.swapStrike,
           if (inn.strikerId != null || inn.nonStrikerId != null)
             MoreAction.retire,
           if (_timedOutCandidate(match) != null) MoreAction.timedOut,
           if (bothIn && inn.bowlerId != null) MoreAction.runOutBackingUp,
-          if (midOver && inn.bowlerId != null) MoreAction.changeBowler,
+          if (inn.bowlerId != null) MoreAction.changeBowler,
           if (legalThisOver > 0) MoreAction.overCalledEarly,
           MoreAction.penalty,
           MoreAction.substitute,
@@ -453,6 +492,8 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
     final setup = match.setup;
     final nameOf = nameLookup(setup);
     switch (action) {
+      case MoreAction.fourRun:
+        await _runs(4, allRun: true);
       case MoreAction.fiveRuns:
         await _runs(5);
       case MoreAction.swapStrike:
@@ -504,15 +545,7 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
           await _apply(RunOutBeforeDelivery(id));
         }
       case MoreAction.changeBowler:
-        final event = await showScoringSheet<MatchEvent>(
-          context,
-          BowlerSheet(
-            question: match.bowlerOptions(midOver: true),
-            innings: inn,
-            nameOf: nameOf,
-          ),
-        );
-        if (event != null) await _apply(event);
+        await _changeBowler(match);
       case MoreAction.overCalledEarly:
         final balls = legalThisOver == 1 ? '1 ball' : '$legalThisOver balls';
         if (await _confirm(
@@ -604,6 +637,82 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
           await _apply(const Abandoned());
         }
     }
+  }
+
+  /// Before the first ball of an over, simply picks someone else. After it,
+  /// either corrects who has bowled the whole over or brings on a
+  /// replacement to finish it.
+  Future<void> _changeBowler(Match match) async {
+    final inn = match.state.currentInnings!;
+    final nameOf = nameLookup(match.setup);
+    final over = inn.currentOver;
+    final started = over != null && over.deliveries.isNotEmpty;
+    if (!started) {
+      final event = await showScoringSheet<MatchEvent>(
+        context,
+        BowlerSheet(
+          question: match.bowlerOptions(),
+          innings: inn,
+          nameOf: nameOf,
+          title: 'Who is bowling this over?',
+        ),
+      );
+      if (event != null) await _apply(event);
+      return;
+    }
+    final name = nameOf(inn.bowlerId!);
+    var correct = false;
+    if (over.bowlerIds.length == 1) {
+      final choice = await showScoringSheet<bool>(
+        context,
+        ChoiceSheet<bool>(
+          title: 'Change the bowler',
+          choices: [
+            (
+              value: true,
+              label: 'Someone else bowled this over',
+              detail: 'Corrects the over from its first ball',
+              key: const Key('bowlerWrong'),
+            ),
+            (
+              value: false,
+              label: '$name cannot finish the over',
+              detail: 'Another bowler takes over from here',
+              key: const Key('bowlerReplaced'),
+            ),
+          ],
+        ),
+      );
+      if (choice == null || !mounted) return;
+      correct = choice;
+    }
+    if (!correct) {
+      final event = await showScoringSheet<MatchEvent>(
+        context,
+        BowlerSheet(
+          question: match.bowlerOptions(midOver: true),
+          innings: inn,
+          nameOf: nameOf,
+        ),
+      );
+      if (event != null) await _apply(event);
+      return;
+    }
+    final index = match.events.lastIndexWhere(
+      (e) => e is BowlerSelected,
+      over.deliveries.first.eventIndex,
+    );
+    final before = Match.replay(match.setup, match.events.sublist(0, index));
+    final event = await showScoringSheet<MatchEvent>(
+      context,
+      BowlerSheet(
+        question: before.bowlerOptions(),
+        innings: before.state.currentInnings!,
+        nameOf: nameOf,
+        title: 'Who bowled this over?',
+      ),
+    );
+    if (event != null) await _replace(index, event);
   }
 
   /// The batter who has just come in and not yet faced, who may be timed
@@ -987,27 +1096,6 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
     }
   }
 
-  /// Opens a recorded ball for correction and replays the match with it.
-  Future<void> _editBall(Match match, DeliveryRecord ball) async {
-    final edit = await showScoringSheet<BallEdit>(
-      context,
-      EditBallSheet(
-        ball: ball,
-        label: ballLabel(ball.delivery, match.setup.rules),
-        title: ballPosition(match, ball),
-        nameOf: nameLookup(match.setup),
-      ),
-    );
-    if (edit == null || !mounted) return;
-    final fixed = correctedLog(match, ball, edit);
-    try {
-      await _controller.replaceEvents(fixed.events);
-      _toast(fixed.note ?? 'Ball corrected');
-    } on IllegalEventException catch (e) {
-      _toast('That change does not fit what happened later: ${e.message}');
-    }
-  }
-
   // ------------------------------------------- questions from the engine
 
   /// Answers or asks whatever the engine needs before the next ball.
@@ -1113,7 +1201,7 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
     if (event != null && mounted) await _apply(event);
   }
 
-  /// "Innings break · Team A 140/3 (20.0 ov) · Team B need 141 off 120
+  /// "Innings break. Team A 140/3 (20.0 ov). Team B need 141 off 120
   /// balls", or null before the first innings.
   String? _breakNote(Match match) {
     final all = match.state.innings;
@@ -1136,7 +1224,7 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
         '${setup.team(next.battingTeamId).name} ${line.toLowerCase()}',
       if (chaseLine(next) case final line?)
         '${setup.team(next.battingTeamId).name} ${line.toLowerCase()}',
-    ].join(' · ');
+    ].join('. ');
   }
 
   Future<MatchEvent?> _followOn(ChooseFollowOn q, MatchSetup setup) {
@@ -1165,120 +1253,111 @@ class _ScoringScreenState extends ConsumerState<ScoringScreen> {
 
   void _toast(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    showMessage(context, message);
   }
 }
 
-class _CameInBanner extends StatelessWidget {
-  const _CameInBanner({required this.name, required this.onChange});
+/// A line under the board: play has stopped, or a new batter is in.
+class _Notice extends StatelessWidget {
+  const _Notice({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.detail,
+    this.action,
+  });
 
-  final String name;
-  final VoidCallback onChange;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return Container(
-      key: const Key('cameIn'),
-      padding: const EdgeInsets.only(left: 14),
-      decoration: BoxDecoration(
-        color: colors.runs.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.login, size: 18, color: colors.runs),
-          const SizedBox(width: 8),
-          Expanded(child: Text('$name comes in')),
-          TextButton(onPressed: onChange, child: const Text('Change')),
-        ],
-      ),
-    );
-  }
-}
-
-/// Play is stopped: lunch, tea, stumps or rain.
-class _StoppedBanner extends StatelessWidget {
-  const _StoppedBanner({required this.title, required this.detail});
-
+  final IconData icon;
   final String title;
-  final String detail;
+  final String? detail;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Container(
-      key: const Key('stopped'),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: colors.extras.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.pause_circle_outline, size: 20, color: colors.extras),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: GlassPanel(
+        radius: const Radius.circular(24),
+        padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: colors.foreground),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      if (detail != null)
+                        Text(
+                          detail!,
+                          style: TextStyle(color: colors.muted, fontSize: 14),
+                        ),
+                    ],
+                  ),
                 ),
-                Text(
-                  detail,
-                  style: TextStyle(color: colors.muted, fontSize: 13),
-                ),
-              ],
-            ),
+              ),
+              ?action,
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// A big word that springs up and fades: FOUR!, SIX! or OUT!.
+/// A word hung over the board for a moment: Four, Six or Out.
 class _Burst extends StatelessWidget {
-  const _Burst({super.key, required this.text, required this.color});
+  const _Burst({
+    super.key,
+    required this.text,
+    required this.fill,
+    required this.ink,
+  });
 
   final String text;
-  final Color color;
+  final Color fill;
+  final Color ink;
 
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
     tween: Tween(begin: 0, end: 1),
-    duration: const Duration(milliseconds: 1200),
-    builder: (context, t, _) {
+    duration: const Duration(milliseconds: 1100),
+    builder: (context, t, child) {
       if (t >= 1) return const SizedBox.shrink();
-      final grow = Curves.easeOutBack.transform((t / 0.35).clamp(0, 1));
-      final fade = t < 0.6 ? 1.0 : 1 - (t - 0.6) / 0.4;
+      final enter = Curves.easeOutBack.transform((t / 0.25).clamp(0, 1));
+      final fade = t < 0.75 ? 1.0 : 1 - (t - 0.75) / 0.25;
       return Align(
-        alignment: Alignment.centerRight,
+        alignment: const Alignment(0.8, -0.2),
         child: Opacity(
           opacity: fade.clamp(0, 1),
-          child: Transform.scale(
-            scale: 0.5 + 0.5 * grow,
-            child: Text(
-              text,
-              style: TextStyle(
-                fontFamily: AppFonts.display,
-                fontSize: 46,
-                fontWeight: FontWeight.w700,
-                fontStyle: FontStyle.italic,
-                letterSpacing: 1,
-                color: color,
-                shadows: [
-                  Shadow(color: color.withValues(alpha: 0.7), blurRadius: 28),
-                ],
-              ),
-            ),
-          ),
+          child: Transform.scale(scale: 0.6 + 0.4 * enter, child: child),
         ),
       );
     },
+    child: DecoratedBox(
+      decoration: ShapeDecoration(color: fill, shape: const StadiumBorder()),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 6),
+        child: Text(
+          text,
+          style: TextStyle(
+            fontFamily: AppFonts.display,
+            fontSize: 38,
+            fontWeight: FontWeight.w600,
+            height: 1.1,
+            color: ink,
+          ),
+        ),
+      ),
+    ),
   );
 }

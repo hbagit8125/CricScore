@@ -45,8 +45,17 @@ enum ArmedExtra {
 
 /// The delivery for a runs key pressed with [extra] armed. A 4 counts as a
 /// boundary; 0-3 and 5 as runs taken.
-Delivery deliveryFor(ArmedExtra extra, int runs, {Dismissal? dismissal}) {
-  final boundary = (runs == 4 || runs == 6) && dismissal == null ? runs : 0;
+///
+/// With [allRun] a 4 was run between the wickets, with no boundary.
+Delivery deliveryFor(
+  ArmedExtra extra,
+  int runs, {
+  Dismissal? dismissal,
+  bool allRun = false,
+}) {
+  final boundary = (runs == 4 || runs == 6) && dismissal == null && !allRun
+      ? runs
+      : 0;
   return Delivery(
     kind: extra.deliveryKind,
     runsTo: extra.runsTo,
@@ -82,6 +91,75 @@ String ballLabel(Delivery d, MatchRules rules) {
   if (d.dismissal == null) return base;
   if (base == '•') return 'W';
   return '$base W';
+}
+
+/// How far an innings has come, from 0 to 1: runs towards the target in a
+/// chase, otherwise balls bowled. Without either, 0.
+double inningsProgress(InningsState inn) {
+  if (inn.target case final target? when target > 0) {
+    return (inn.runs / target).clamp(0, 1);
+  }
+  if (inn.ballLimit case final limit? when limit > 0) {
+    return (inn.legalBalls / limit).clamp(0, 1);
+  }
+  return 0;
+}
+
+/// A ball said aloud: "Four", "Wide, 2 runs", "Wicket, run out".
+String ballInWords(Delivery d, MatchRules rules) {
+  String count(int n, String one, String many) =>
+      n == 1 ? '1 $one' : '$n $many';
+  final off = d.runs;
+  final runs = switch (d.runsTo) {
+    RunsTo.batter =>
+      d.boundary == 4
+          ? 'four'
+          : d.boundary == 6
+          ? 'six'
+          : count(off, 'run', 'runs'),
+    RunsTo.byes => count(off, 'bye', 'byes'),
+    RunsTo.legByes => count(off, 'leg bye', 'leg byes'),
+  };
+  final parts = [
+    if (d.dismissal case final out?)
+      'wicket, ${dismissalName(out.kind).toLowerCase()}',
+    if (d.kind == DeliveryKind.wide) 'wide',
+    if (d.kind == DeliveryKind.noBall) 'no-ball',
+    if (off > 0)
+      runs
+    else if (d.kind == DeliveryKind.legal && d.dismissal == null)
+      'dot ball',
+  ];
+  final said = parts.join(', ');
+  return said[0].toUpperCase() + said.substring(1);
+}
+
+/// What Undo will take back: "Undo 4", "Undo wicket", "Undo wide".
+String undoLabel(Match match) {
+  for (final e in match.events.reversed) {
+    switch (e) {
+      // These go together with the action before them.
+      case BatterIn() || BowlerSelected() || OpenersSelected():
+        continue;
+      case Delivery(dismissal: _?):
+        return 'Undo wicket';
+      case Delivery():
+        final label = ballLabel(e, match.setup.rules);
+        return label == '•' ? 'Undo dot ball' : 'Undo $label';
+      default:
+        return 'Undo last action';
+    }
+  }
+  return 'Undo';
+}
+
+/// "Over 4, ball 3" for the ball about to be bowled.
+String nextBallLabel(InningsState inn) {
+  final over = inn.currentOver;
+  final legal = over?.deliveries.where((d) => d.delivery.isLegal).length ?? 0;
+  if (inn.ballsPerOver == 5) return 'Ball ${inn.legalBalls + 1}';
+  final number = over?.number ?? inn.overs.length + 1;
+  return 'Over $number, ball ${legal + 1}';
 }
 
 /// Plain names for dismissal kinds, as the scorer chooses them.

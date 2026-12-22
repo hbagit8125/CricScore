@@ -14,7 +14,7 @@ class CricScoreApp extends ConsumerWidget {
     // Keeps cloud sync running for as long as the app is.
     ref.watch(syncControllerProvider);
     final choice =
-        ref.watch(preferencesProvider).value?.theme ?? ThemeChoice.system;
+        ref.watch(preferencesProvider).value?.theme ?? ThemeChoice.light;
     return MaterialApp.router(
       title: 'CricScore',
       debugShowCheckedModeBanner: false,

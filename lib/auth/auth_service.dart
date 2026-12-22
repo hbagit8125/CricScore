@@ -18,10 +18,14 @@ final class AppUser {
       displayName?.isNotEmpty == true ? displayName! : (email ?? 'Signed in');
 
   @override
-  bool operator ==(Object other) => other is AppUser && other.uid == uid;
+  bool operator ==(Object other) =>
+      other is AppUser &&
+      other.uid == uid &&
+      other.email == email &&
+      other.displayName == displayName;
 
   @override
-  int get hashCode => uid.hashCode;
+  int get hashCode => Object.hash(uid, email, displayName);
 }
 
 /// A sign-in problem explained in words the user can act on.
@@ -73,7 +77,10 @@ class FirebaseAuthService implements AuthService {
       : AppUser(uid: u.uid, email: u.email, displayName: u.displayName);
 
   @override
-  Stream<AppUser?> authStateChanges() => _auth.authStateChanges().map(_toUser);
+  // userChanges also reports a new name, which is set just after an account
+  // is created.
+  Stream<AppUser?> authStateChanges() =>
+      _auth.userChanges().map(_toUser).distinct();
 
   @override
   AppUser? get currentUser => _toUser(_auth.currentUser);

@@ -82,6 +82,12 @@ class MatchRepository {
     ]);
   }
 
+  /// The match as stored, again after every change; null once deleted.
+  Stream<Match?> watch(String id) =>
+      (_db.select(_db.matches)..where((m) => m.id.equals(id)))
+          .watchSingleOrNull()
+          .asyncMap((row) async => row == null ? null : await load(id));
+
   /// Stores [after], which must be [before] plus one or more new events.
   Future<void> append(String id, Match before, Match after) {
     assert(after.events.length > before.events.length);
@@ -210,8 +216,9 @@ class MatchRepository {
     } else {
       final team = match.setup.team(inn.battingTeamId).name;
       score = [
-        '$team ${inn.runs}/${inn.wickets} (${inn.oversText})',
+        '$team ${inn.runs}/${inn.wickets} (${oversLabel(inn)})',
         ?leadLine(state)?.toLowerCase(),
+        ?chaseLine(inn)?.toLowerCase(),
       ].join(' · ');
     }
     return [

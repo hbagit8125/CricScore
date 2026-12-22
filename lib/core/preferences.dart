@@ -8,7 +8,7 @@ enum ThemeChoice { system, light, dark, outdoor }
 
 /// Display preferences, kept on this device.
 final class Preferences {
-  const Preferences({this.theme = ThemeChoice.system, this.leftHanded = false});
+  const Preferences({this.theme = ThemeChoice.light, this.leftHanded = false});
 
   final ThemeChoice theme;
 
@@ -30,7 +30,7 @@ class PreferencesController extends AsyncNotifier<Preferences> {
     final db = ref.watch(databaseProvider);
     final theme = await db.setting(_themeKey);
     return Preferences(
-      theme: ThemeChoice.values.asNameMap()[theme] ?? ThemeChoice.system,
+      theme: ThemeChoice.values.asNameMap()[theme] ?? ThemeChoice.light,
       leftHanded: await db.setting(_leftHandedKey) == 'true',
     );
   }

@@ -37,6 +37,7 @@ class SyncController extends Notifier<SyncStatus> {
   Timer? _retry;
   bool _running = false;
   bool _again = false;
+  bool _againFull = false;
 
   @override
   SyncStatus build() {
@@ -66,6 +67,7 @@ class SyncController extends Notifier<SyncStatus> {
   Future<void> _run({bool full = false}) async {
     if (_running) {
       _again = true;
+      _againFull |= full;
       return;
     }
     final uid = ref.read(currentUidProvider);
@@ -80,7 +82,11 @@ class SyncController extends Notifier<SyncStatus> {
         deviceId: await ref.read(deviceIdProvider.future),
       );
       if (full) {
-        await service.syncAll();
+        // A match open here shows what the other device recorded.
+        for (final id in await service.syncAll()) {
+          final open = matchControllerProvider(id);
+          if (ref.exists(open)) await ref.read(open.notifier).reload();
+        }
       } else {
         await service.pushDeletions();
         await service.pushPending();
@@ -95,7 +101,9 @@ class SyncController extends Notifier<SyncStatus> {
       _running = false;
       if (_again) {
         _again = false;
-        _schedule();
+        final full = _againFull;
+        _againFull = false;
+        full ? unawaited(_run(full: true)) : _schedule();
       }
     }
   }

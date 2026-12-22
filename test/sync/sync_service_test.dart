@@ -110,7 +110,7 @@ void main() {
     final doc = (await remoteMatch(id))!;
     expect(doc['ownerUid'], 'u1');
     expect(doc['eventCount'], 5);
-    expect(doc['summary'], 'Lions 6/0 (0.2)');
+    expect(doc['summary'], 'Lions 6/0 (0.2 ov)');
     expect(await remoteSeqs(id), [0, 1, 2, 3, 4]);
 
     final row = await phone.db.select(phone.db.matches).getSingle();
@@ -163,7 +163,7 @@ void main() {
     expect(there.events, m.events);
     expect(there.state.currentInnings!.runs, 6);
     final list = await second.matches.watchAll().first;
-    expect(list.single.summary, 'Lions 6/0 (0.2)');
+    expect(list.single.summary, 'Lions 6/0 (0.2 ov)');
   });
 
   test('a match scored on another phone is refreshed', () async {
@@ -287,5 +287,73 @@ void main() {
     expect(teams.single.name, 'Lions');
     expect(teams.single.players, hasLength(11));
     expect(teams.single.players.first.name, 'Lions 1');
+  });
+
+  test('a ball scored during an upload is sent next time', () async {
+    final phone = device();
+    final (id, m) = await phone.score(opening);
+    // Stored times are whole seconds; keep both balls inside one.
+    while (DateTime.now().millisecond > 300) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    final m1 = m.apply(const Delivery.runs(1));
+    await phone.matches.append(id, m, m1);
+    final m2 = m1.apply(const Delivery.six());
+    Future<void>? during;
+    cloud.beforeCommit = () => during ??= phone.matches.append(id, m1, m2);
+    await phone.sync.pushPending();
+    cloud.beforeCommit = null;
+    await phone.sync.pushPending();
+    expect((await remoteMatch(id))!['eventCount'], m2.events.length);
+    expect((await remoteSeqs(id)).length, m2.events.length);
+  });
+
+  test('two phones scoring the same match never mix their logs', () async {
+    final a = device(deviceId: 'A');
+    final (id, m) = await a.score(opening);
+    await a.sync.pushPending();
+    final b = device(deviceId: 'B');
+    await b.sync.syncAll();
+    final there = await b.matches.load(id);
+    await b.matches.rewrite(
+      id,
+      there
+          .undo()
+          .undo()
+          .apply(const Delivery.six())
+          .apply(const Delivery.runs(2))
+          .apply(const Delivery.dot()),
+    );
+    await b.sync.syncAll();
+
+    // The first phone, offline until now, adds a ball to its own log.
+    final mine = m.apply(const Delivery.dot());
+    await a.matches.append(id, m, mine);
+    await a.sync.syncAll();
+    final c = device(deviceId: 'C');
+    await c.sync.syncAll();
+    expect((await c.matches.load(id)).events, mine.events);
+  });
+
+  test('matches from another phone are downloaded once', () async {
+    final first = device(deviceId: 'A');
+    final (id, m) = await first.score(opening);
+    await first.sync.pushPending();
+    final second = device(deviceId: 'B');
+    expect(await second.sync.syncAll(), {id});
+    expect(await second.sync.syncAll(), isEmpty);
+    await first.matches.append(id, m, m.apply(const Delivery.dot()));
+    await first.sync.pushPending();
+    expect(await second.sync.syncAll(), {id});
+  });
+
+  test('a match the cloud refuses does not hold up the others', () async {
+    final phone = device();
+    final (bad, _) = await phone.score(opening);
+    final (good, _) = await phone.score(opening);
+    cloud.refuse = SyncService.matchPath(bad);
+    await expectLater(phone.sync.pushPending(), throwsStateError);
+    expect(await remoteMatch(good), isNotNull);
+    expect(await remoteMatch(bad), isNull);
   });
 }
